@@ -27,6 +27,10 @@ var _dragging := false
 var _paused := false
 var _cine: MasterpieceCine
 var _ended := false
+var place_cap: Label
+var guide: GuidePointer
+const ZOOM_K := 1.5         # la toile grossit quand la caméra s'approche du chevalet
+var _zoomed := false
 
 func light() -> Array:
 	return [Vector2(0.5, 0.5), Vector2(0.9, 0.9), 0.0]
@@ -60,8 +64,11 @@ func enter() -> void:
 	cartel = UI.text("", 28, UI.CREAM, "hand")
 	_ink(cartel, 6)
 	add_child(cartel)
+	guide = GuidePointer.new()
+	add_child(guide)
 	_load_easel()
 	_refresh()
+	_guide()
 
 func _ink(l: Label, size_px := 8) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03, 0.92))
@@ -103,6 +110,7 @@ func _build_places() -> void:
 	var cap := UI.text("Ce matin, tu chines à :", 24, UI.CREAM, "hand")
 	_ink(cap, 8)
 	put(cap, Vector2(236, 800))
+	place_cap = cap
 	var x := 236.0
 	for i in Game.abal.places.size():
 		var b := UI.pill("", "quiet", 22)
@@ -146,7 +154,9 @@ func _build_tags() -> void:
 		var dirt := UI.text("crasse " + "●".repeat(int(lot.dirt)) + "○".repeat(3 - int(lot.dirt)), 18, Color(UI.INK, 0.7), "hand", false)
 		dirt.position = Vector2(12, 36)
 		tag.add_child(dirt)
-		var price := UI.text(UI.francs(lot.price), 30, UI.INK if a().money >= lot.price else UI.SEAL, "display", false)
+		var won: bool = lot.get("won", false)
+		if won: prov.text = "Gagné à Drouot"
+		var price := UI.text("À toi !" if won else UI.francs(lot.price), 30, UI.GREEN if won else (UI.INK if a().money >= lot.price else UI.SEAL), "display", false)
 		price.position = Vector2(12, 56)
 		tag.add_child(price)
 		if a().has_tool("loupe"):
@@ -183,7 +193,7 @@ func _load_easel() -> void:
 	cartel.text = ""
 	var e := a().easel
 	if e.is_empty():
-		hint.text = "Choisis une toile sur l'étal"
+		hint.text = "Choisis une toile sur l'étal" if _tuto() > 0 else ""
 		hint.reset_size()
 		hint.position = CANVAS_CENTER - hint.size / 2
 		g.easel_fit(Rect2(CANVAS_CENTER - Vector2(200, 150), Vector2(400, 300)))
@@ -202,11 +212,7 @@ func _load_easel() -> void:
 		scrub.reveal()
 		_show_verdict(false)
 	else:
-		hint.text = "Frotte !"
-		hint.reset_size()
-		hint.position = CANVAS_CENTER - hint.size / 2
-		create_tween().tween_property(hint, "modulate:a", 0.0, 0.6).set_delay(1.2)
-		hint.modulate.a = 1.0
+		_zoom(true)
 
 func _strength() -> float:
 	var s: float = Game.abal.scrub_strength[clampi(int(a().easel.get("dirt", 1)) - 1, 0, 2)]
@@ -222,8 +228,9 @@ func act_a(action: Dictionary) -> Array[Dictionary]:
 # --- Actions ------------------------------------------------------------------------------------
 
 func _buy(i: int) -> void:
-	if _paused or _ended: return
+	if _paused or _ended or _zoomed: return
 	var ev := act_a({"type": "buy_lot", "i": i})
+	if ev[0].type != "rejected" and _tuto() == 0: _set_tuto(1)
 	if ev[0].type == "rejected":
 		Audio.click("cancel")
 		_say({"chevalet_occupe": "Finis d'abord la toile du chevalet.", "pas_assez_d_argent": "Pas assez d'argent pour ce lot."}.get(ev[0].reason, ""), g.lot_rect(i).get_center())
@@ -246,7 +253,7 @@ func _buy_tool(id: String) -> void:
 			if t.id == id: _say("%s : %s. %s" % [t.name, UI.francs(t.price), t.text], g.board_rect().get_center() + Vector2(0, 90))
 
 func _open_sale() -> void:
-	if _paused or _ended or a().crate.is_empty(): return
+	if _paused or _ended: return
 	if not a().easel.is_empty() and a().easel.revealed:
 		_say("Range d'abord la toile du chevalet.", CANVAS_CENTER)
 		return
@@ -270,12 +277,15 @@ func _on_event(ev: Dictionary) -> void:
 			_build_tags()
 			_load_easel()
 			if scrub: Juice.enter(scrub, Vector2(0, -40), 0.3)
+			_guide()
 		"damaged":
 			if scrub: scrub.damage_at(ev.cell)
 			Audio.click("cancel")
 			cartel.text = "Peinture abîmée : -%d %%" % ev.dmg
 			_place_cartel()
 		"revealed":
+			if _tuto() == 1: _set_tuto(2)
+			guide.hide_now()
 			if scrub: scrub.reveal()
 			await get_tree().create_timer(0.3).timeout
 			_show_verdict(true)
@@ -289,6 +299,8 @@ func _on_event(ev: Dictionary) -> void:
 			Audio.stamp()
 			_after_place()
 		"hung":
+			g.focus("wall", 0.6)
+			get_tree().create_timer(1.8).timeout.connect(func(): if is_inside_tree() and not _zoomed: g.focus("room", 0.7))
 			g.set_wall(a().wall)
 			Audio.fanfare()
 			_float("Prestige +%d %%" % roundi(Game.abal.wall_bonus * 100), g.wall_slot_screen(a().wall.size() - 1), UI.GOLD_LIGHT)
@@ -368,8 +380,10 @@ func _show_verdict(fresh: bool) -> void:
 	cartel.text = "%s · cote %s" % [name, UI.francs(v)]
 	if tier == 2 and a().wall.has(e.pid):
 		cartel.text += " · déjà sur ton mur"
+	await _zoom(false)
 	_place_cartel()
 	_start_choice()
+	_guide()
 
 func _ptitle(pid: String) -> String:
 	var p: PaintingData = Game.db.painting(StringName(pid))
@@ -438,6 +452,25 @@ func _end_choice() -> void:
 	for k in zones: zones[k].visible = false
 	hint.text = ""
 
+# --- Zoom sur le chevalet ---------------------------------------------------------------------------
+
+## La caméra s'approche du chevalet et la toile grossit sous la main ; tout le reste s'efface.
+func _zoom(on: bool) -> void:
+	if on == _zoomed:
+		return
+	_zoomed = on
+	var dur := 0.7
+	var tw := g.focus("easel" if on else "room", dur)
+	if scrub:
+		var st := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		st.tween_property(scrub, "scale", Vector2.ONE * (ZOOM_K if on else 1.0), dur)
+	for t in tags:
+		t.visible = not on
+	_refresh()
+	await tw.finished
+	if not on and is_inside_tree():
+		_build_tags()
+
 func _start_drag(_pos: Vector2) -> void:
 	if _dragging or scrub == null: return
 	_dragging = true
@@ -488,7 +521,9 @@ func _fly_ghost_to(k: String) -> void:
 
 func _after_place() -> void:
 	_end_choice()
+	if _tuto() == 2: _set_tuto(3)
 	_load_easel()
+	_guide()
 
 # --- Rafraîchir ---------------------------------------------------------------------------------
 
@@ -506,23 +541,38 @@ func _refresh() -> void:
 	for i in place_btns.size():
 		var P: Dictionary = Game.abal.places[i]
 		var b := place_btns[i]
+		# Progressif : on ne voit que les lieux ouverts, et le suivant quand il devient envisageable.
+		var shown: bool = a().unlocked[i] or (a().unlocked[i - 1] and a().money >= P.unlock * 0.4)
+		b.visible = shown and not _zoomed
 		b.text = P.name if a().unlocked[i] else "%s · %s" % [P.name, UI.francs(P.unlock)]
 		b.modulate = Color(1, 1, 1, 1) if (a().unlocked[i] or a().money >= P.unlock) else Color(1, 1, 1, 0.55)
 		b.add_theme_color_override("font_color", UI.GOLD_LIGHT if i == a().place else UI.CREAM)
-	for t in tool_icons:
+	var next_tool := 0
+	for k in tool_icons.size():
+		if a().has_tool(tool_icons[k].id): next_tool = k + 1
+	for k in tool_icons.size():
+		var t := tool_icons[k]
+		# Les outils apparaissent un par un sur le panneau : celui qu'on a, et le prochain.
+		t.visible = k <= next_tool and _tuto() >= 4 and not _zoomed
 		t.owned = a().has_tool(t.id)
 		t.affordable = a().money >= t.price
 		t.queue_redraw()
-	sale_btn.visible = not a().crate.is_empty()
-	sale_btn.text = "À Drouot : vendre %d lot%s" % [a().crate.size(), "s" if a().crate.size() > 1 else ""]
+	sale_btn.visible = (not a().crate.is_empty() or _tuto() >= 5) and not _zoomed
+	sale_btn.text = ("Samedi à Drouot : vendre %d lot%s, puis acheter" % [a().crate.size(), "s" if a().crate.size() > 1 else ""]) if not a().crate.is_empty() else "Samedi à Drouot : acheter des toiles"
+	sale_btn.reset_size()
+	sale_btn.position.x = 1880 - sale_btn.size.x
+	if place_cap: place_cap.visible = not _zoomed
 
 func _process(dt: float) -> void:
 	if g == null or note_amount == null or _ended: return
 	var d := Game.atelier.debt(a())
 	g.set_clock(1.0 - a().debt_time / float(d.seconds))
 	note.rotation_degrees = 3.0 + (sin(Time.get_ticks_msec() * 0.02) * 2.5 if a().debt_time < 15.0 else 0.0)
-	if not _paused and not _dragging:
+	if not _paused and not _dragging and _tuto() >= 3:
 		act_a({"type": "tick", "dt": dt})
+	if scrub:
+		var vs := scrub.size * scrub.scale
+		g.easel_fit(Rect2(scrub.position + scrub.size / 2 - vs / 2, vs))
 	if zones.dealer.visible:
 		_layout_zones()
 
@@ -584,3 +634,46 @@ func _end(won: bool, title: String, text: String) -> void:
 	c.modulate.a = 0.0
 	c.create_tween().tween_property(c, "modulate:a", 1.0, 0.5)
 	if won: Audio.fanfare()
+
+# --- Guide des premières minutes ------------------------------------------------------------------
+# Une étape à la fois, une flèche bleue sur ce qu'il faut toucher (jamais d'écran de règles).
+
+func _tuto() -> int:
+	return int(a().stats.get("tuto", 0))
+
+func _set_tuto(n: int) -> void:
+	a().stats["tuto"] = n
+	_refresh()
+
+func _guide() -> void:
+	if guide == null or not is_inside_tree(): return
+	await get_tree().process_frame
+	if not is_inside_tree(): return
+	match _tuto():
+		0:
+			var best := 0
+			for i in a().etal.size():
+				if int(a().etal[i].price) < int(a().etal[best].price): best = i
+			guide.point(g.lot_rect(best), "Achète ta première toile :\nclique-la sur l'étal.", "down")
+		1:
+			if scrub and not a().easel.get("revealed", false):
+				var vs := scrub.size * ZOOM_K
+				guide.scrub_hint(Rect2(CANVAS_CENTER - vs / 2, vs), "Frotte ! Maintiens le clic\net passe sur toute la toile.")
+		2:
+			if scrub:
+				guide.point(Rect2(scrub.position, scrub.size), "Attrape la toile et glisse-la\nvers ton choix.", "up")
+		3:
+			guide.point(Rect2(note.position, note.size), "Vautrin passe prendre son dû quand l'aiguille\ntouche le rouge. Aie l'argent, ou un tableau au mur.", "right")
+			await get_tree().create_timer(5.0).timeout
+			if is_inside_tree() and _tuto() == 3:
+				_set_tuto(4)
+				_guide()
+		4:
+			guide.hide_now()
+			if not a().crate.is_empty() or int(a().stats.cleaned) >= 2:
+				_set_tuto(5)
+				await get_tree().process_frame
+				guide.point(Rect2(sale_btn.position, sale_btn.size), "Samedi, à Drouot : c'est toi qui tiens\nle marteau. Et tu pourras acheter.", "up")
+				get_tree().create_timer(6.0).timeout.connect(func(): if is_inside_tree(): guide.hide_now())
+		_:
+			guide.hide_now()

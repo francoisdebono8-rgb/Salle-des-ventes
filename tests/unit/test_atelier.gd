@@ -62,8 +62,72 @@ func test_crate_sale_and_hammer() -> void:
 	var ev := r.apply(s, {"type": "hammer"})
 	eq(ev[0].type, "hammered", "adjugé")
 	eq(s.money, m + ev[0].price, "l'argent rentre")
-	eq(r.apply(s, {"type": "next_lot"})[0].type, "sale_over", "fin de la vente")
+	eq(r.apply(s, {"type": "next_lot"})[0].type, "buy_up", "après tes lots, la salle vend des toiles à acheter")
+
+## Pousse la vente jusqu'au bout sans enchérir.
+func finish_buys(r: Atelier, s: AtelierState) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k in 40:
+		if s.sale.is_empty(): break
+		var ev := r.apply(s, {"type": "buy_tick"}) if s.sale.state == "buy" else r.apply(s, {"type": "next_lot"})
+		out.append_array(ev)
+	return out
+
+func test_pote_takes_it_if_you_wait() -> void:
+	var r := mk()
+	var s := r.new_run(11)
+	var ev := r.apply(s, {"type": "open_sale"})
+	eq(ev[1].type, "buy_up", "caisse vide : on vient seulement acheter")
+	var n := 0
+	for k in 3:
+		ev = r.apply(s, {"type": "buy_tick"})
+		n += 1
+	eq(ev[0].type, "going", "une fois, deux fois, trois fois")
+	eq(ev[0].n, 3, "trois fois")
+	eq(ev[1].type, "buy_lost", "ton pote l'emporte")
+	var rest := finish_buys(r, s)
+	eq(rest[rest.size() - 1].type, "sale_over", "fin de la vente")
 	check(s.sale.is_empty(), "plus de vente")
+
+func test_bid_and_win() -> void:
+	var r := mk()
+	var s := r.new_run(12)
+	s.money = 100000
+	r.apply(s, {"type": "open_sale"})
+	s.sale.pote_limit = 0      # ton pote ne relance pas
+	var p0: int = s.sale.price
+	var ev := r.apply(s, {"type": "bid"})
+	eq(ev[0].type, "bid", "tu lèves ta palette")
+	eq(s.sale.price, p0 + s.sale.step, "le prix monte d'un pas")
+	eq(r.apply(s, {"type": "bid"})[0].reason, "deja_en_tete", "on ne surenchérit pas sur soi-même")
+	var m := s.money
+	for k in 3: ev = r.apply(s, {"type": "buy_tick"})
+	eq(ev[1].type, "buy_won", "adjugé à toi")
+	eq(s.money, m - ev[1].price, "tu paies")
+	check(s.etal[0].get("won", false), "la toile arrive sur l'étal du grenier")
+	eq(int(s.etal[0].price), 0, "déjà payée")
+	eq(s.etal.size(), r.bal.etal_size, "l'étal garde sa taille")
+
+func test_pote_replies_and_resets_count() -> void:
+	var r := mk()
+	var s := r.new_run(13)
+	s.money = 100000
+	r.apply(s, {"type": "open_sale"})
+	s.sale.pote_limit = 1000000
+	r.bal.pote_reply = 1.0
+	r.apply(s, {"type": "buy_tick"})
+	eq(s.sale.count, 1, "une fois…")
+	r.apply(s, {"type": "bid"})
+	eq(s.sale.count, 0, "ta relance remet le compte à zéro")
+	var ev := r.apply(s, {"type": "buy_tick"})
+	eq(ev[0].who, "pote", "ton pote relance")
+
+func test_cannot_bid_without_money() -> void:
+	var r := mk()
+	var s := r.new_run(14)
+	s.money = 0
+	r.apply(s, {"type": "open_sale"})
+	eq(r.apply(s, {"type": "bid"})[0].reason, "pas_assez_d_argent", "pas d'argent, pas d'enchère")
 
 func test_nobody_left_is_bought_in() -> void:
 	var r := mk()

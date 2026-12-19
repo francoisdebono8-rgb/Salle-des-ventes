@@ -43,6 +43,8 @@ func apply(s: AtelierState, a: Dictionary) -> Array[Dictionary]:
 		"sale_tick": return _sale_tick(s)
 		"hammer": return _hammer(s)
 		"next_lot": return _next_lot(s)
+		"bid": return _bid(s)
+		"buy_tick": return _buy_tick(s)
 		"tick": return _tick(s, float(a.get("dt", 0.0)))
 	return _no("action_inconnue")
 
@@ -262,8 +264,13 @@ func _buy_tool(s: AtelierState, id: String) -> Array[Dictionary]:
 
 func _open_sale(s: AtelierState) -> Array[Dictionary]:
 	if not s.sale.is_empty(): return _no("vente_en_cours")
-	if s.crate.is_empty(): return _no("caisse_vide")
-	s.sale = {"queue": s.crate.duplicate(true), "i": -1, "total": 0, "state": "", "price": 0, "bidders": []}
+	var buys := []
+	for k in bal.buy_lots:
+		var lot := make_lot(s)
+		lot.won = true
+		buys.append(lot)
+	s.sale = {"queue": s.crate.duplicate(true), "i": -1, "total": 0, "state": "", "price": 0, "bidders": [],
+		"buys": buys, "bi": -1, "spent": 0, "mode": "sell"}
 	s.crate.clear()
 	var ev: Array[Dictionary] = [{"type": "sale_opened", "count": s.sale.queue.size()}]
 	ev.append_array(_next_lot(s))
@@ -271,12 +278,11 @@ func _open_sale(s: AtelierState) -> Array[Dictionary]:
 
 func _next_lot(s: AtelierState) -> Array[Dictionary]:
 	if s.sale.is_empty(): return _no("pas_de_vente")
-	if s.sale.state == "run": return _no("lot_en_cours")
+	if s.sale.state in ["run", "buy"]: return _no("lot_en_cours")
+	if s.sale.get("mode", "sell") == "buy": return _next_buy(s)
 	s.sale.i += 1
 	if s.sale.i >= s.sale.queue.size():
-		var total: int = s.sale.total
-		s.sale = {}
-		return [{"type": "sale_over", "total": total, "money": s.money}]
+		return _next_buy(s)
 	var c: Dictionary = s.sale.queue[s.sale.i]
 	var v := value_of(c)
 	var pr := prestige(s)
@@ -332,6 +338,65 @@ func _hammer(s: AtelierState) -> Array[Dictionary]:
 	var c: Dictionary = sale.queue[sale.i]
 	return [{"type": "hammered", "winner": w.id, "name": w.name, "price": price, "money": s.money,
 		"dealer": int(round(sale.v * bal.dealer_share)), "lot": c}]
+
+# --- La vente : le joueur achète ---------------------------------------------------------------
+
+func _next_buy(s: AtelierState) -> Array[Dictionary]:
+	var sale := s.sale
+	sale.mode = "buy"
+	sale.bi += 1
+	if sale.bi >= sale.buys.size():
+		var total: int = sale.total
+		var spent: int = sale.spent
+		s.sale = {}
+		return [{"type": "sale_over", "total": total, "spent": spent, "money": s.money}]
+	var lot: Dictionary = sale.buys[sale.bi]
+	sale.price = maxi(5, int(round(lot.price * bal.buy_open_share / 5.0)) * 5)
+	sale.step = maxi(5, int(round(lot.price * bal.buy_step_share / 5.0)) * 5)
+	sale.pote_limit = int(lot.price * s.rng.randf_range(bal.pote_min, bal.pote_max))
+	sale.leader = "pote"
+	sale.count = 0
+	sale.state = "buy"
+	return [{"type": "buy_up", "index": sale.bi, "count": sale.buys.size(), "lot": lot, "price": sale.price,
+		"step": sale.step, "pote": bal.pote.name}]
+
+## Tu lèves ta palette : le prix monte d'un pas et le compte repart de zéro.
+func _bid(s: AtelierState) -> Array[Dictionary]:
+	if s.sale.is_empty() or s.sale.get("state", "") != "buy": return _no("pas_d_achat")
+	var sale := s.sale
+	if sale.leader == "toi": return _no("deja_en_tete")
+	if s.money < sale.price + sale.step: return _no("pas_assez_d_argent")
+	sale.price += sale.step
+	sale.leader = "toi"
+	sale.count = 0
+	return [{"type": "bid", "who": "toi", "price": sale.price}]
+
+## Le commissaire-priseur compte : « une fois… deux fois… trois fois ». Ton pote peut relancer.
+func _buy_tick(s: AtelierState) -> Array[Dictionary]:
+	if s.sale.is_empty() or s.sale.get("state", "") != "buy": return _no("pas_d_achat")
+	var sale := s.sale
+	if sale.leader == "toi" and sale.price + sale.step <= sale.pote_limit and s.rng.chance(bal.pote_reply):
+		sale.price += sale.step
+		sale.leader = "pote"
+		sale.count = 0
+		return [{"type": "bid", "who": "pote", "price": sale.price}]
+	sale.count += 1
+	var ev: Array[Dictionary] = [{"type": "going", "n": sale.count, "leader": sale.leader}]
+	if sale.count < 3: return ev
+	var lot: Dictionary = sale.buys[sale.bi]
+	sale.state = "bought" if sale.leader == "toi" else "lost"
+	if sale.leader == "toi":
+		s.money -= sale.price
+		sale.spent += sale.price
+		var won := lot.duplicate(true)
+		won.price = 0
+		# La toile achetée arrive au grenier : elle prend la première place de l'étal.
+		if s.etal.size() >= bal.etal_size: s.etal.pop_back()
+		s.etal.insert(0, won)
+		ev.append({"type": "buy_won", "price": sale.price, "lot": won, "money": s.money})
+	else:
+		ev.append({"type": "buy_lost", "price": sale.price, "name": bal.pote.name})
+	return ev
 
 # --- Vautrin ----------------------------------------------------------------------------------
 

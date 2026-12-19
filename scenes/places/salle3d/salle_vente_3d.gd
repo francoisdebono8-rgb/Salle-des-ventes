@@ -501,9 +501,7 @@ func _dust(center: Vector3, extents: Vector3) -> void:
 ## Depuis l'estrade : on voit toute la salle de face, le pupitre au premier plan,
 ## et le fond de la salle (portes, galerie) au loin.
 func _rostrum_view() -> void:
-	_cam_base = Vector3(0.1, 3.7, 1.0)
-	_cam_target = Vector3(0.0, 0.7, 11.5)
-	auctioneer.visible = false
+	set_view(true, false)
 	price_label.visible = false
 	if lot_label: lot_label.visible = false
 	var velvet := Mat3D.velvet_wall()
@@ -534,6 +532,21 @@ func _rostrum_view() -> void:
 	face_light.spot_angle = 50.0
 	world.add_child(face_light)
 	face_light.look_at(Vector3(0, 1.0, 8.4))
+
+## Change de place dans la salle : sur l'estrade (tu vends) ou dans le public (tu achètes).
+## La caméra glisse d'une place à l'autre.
+func set_view(on_rostrum: bool, animate := true) -> void:
+	var base := Vector3(0.1, 3.7, 1.0) if on_rostrum else Vector3(0.35, 1.75, 11.0)
+	var target := Vector3(0.0, 0.7, 11.5) if on_rostrum else Vector3(0.6, 2.0, 1.6)
+	auctioneer.visible = not on_rostrum
+	if not animate or reduce_motion:
+		_cam_base = base
+		_cam_target = target
+		return
+	# On passe par-dessus la foule : un petit arc de grue.
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "_cam_base", base, 1.4)
+	tw.tween_method(func(k: float): _cam_target = _cam_target.lerp(target, k), 0.0, 1.0, 1.4)
 
 # --- Commandes -------------------------------------------------------------------------
 

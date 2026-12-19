@@ -55,6 +55,22 @@ extends Resource
 ## Un lot que personne n'a pris revient dans la caisse, déprécié.
 @export var bought_in_share: float = 0.7
 
+@export_group("Vente (le joueur achète)")
+## Après tes lots, la salle met en vente des toiles encrassées que tu peux acheter.
+@export var buy_lots: int = 2
+## Mise à prix et pas d'enchère, en part du prix qu'aurait le lot sur l'étal.
+@export var buy_open_share: float = 0.6
+@export var buy_step_share: float = 0.15
+## Ce que ton pote est prêt à payer, en multiple du prix d'étal du lot (il a l'œil).
+@export var pote_min: float = 0.9
+@export var pote_max: float = 2.4
+## Chance que ton pote relance quand il peut encore.
+@export var pote_reply: float = 0.75
+## Secondes entre deux « une fois… deux fois… ».
+@export var buy_tick_s: float = 1.1
+## Ton pote, ton rival le plus proche.
+@export var pote: Dictionary = {"id": "marchand", "name": "Momo, ton pote", "number": 12}
+
 @export_group("Vautrin")
 ## Chaque passage : montant réclamé et secondes avant que l'aiguille touche le rouge.
 @export var debts: Array[Dictionary] = [

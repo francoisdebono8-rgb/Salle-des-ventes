@@ -502,6 +502,33 @@ func _clutter() -> void:
 # --- Commandes ----------------------------------------------------------------------------
 
 ## L'aiguille de l'horloge : 0 = l'échéance commence, 1 = elle touche le rouge.
+## Cadrages de la caméra : la pièce entière, le chevalet (on frotte), le mur (on accroche).
+const POSES := {
+	"room": [Vector3(0, 1.9, 8.6), Vector3(0, 1.85, 0), 56.0],
+	"easel": [Vector3(0, 1.8, 5.2), Vector3(0, 1.72, 0), 50.0],
+}
+var _focus_k := 0.0
+var _focus_tw: Tween
+
+## Glisse la caméra vers un cadrage. Renvoie le tween (à attendre si besoin).
+func focus(what: String, dur := 0.75) -> Tween:
+	var pose: Array
+	if what == "wall":
+		var c := Vector3.ZERO
+		for p in wall_points: c += p
+		c /= maxf(1.0, wall_points.size())
+		pose = [c + Vector3(-0.4, 0.1, 4.2), c, 50.0]
+	else:
+		pose = POSES.get(what, POSES.room)
+	if _focus_tw: _focus_tw.kill()
+	_focus_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if reduce_motion: dur = 0.01
+	_focus_tw.tween_property(self, "_cam_base", pose[0], dur)
+	_focus_tw.tween_property(self, "_cam_target", pose[1], dur)
+	_focus_tw.tween_property(camera, "fov", pose[2], dur)
+	_focus_tw.tween_property(self, "_focus_k", 0.0 if what == "room" else 1.0, dur)
+	return _focus_tw
+
 func set_clock(frac: float) -> void:
 	_hand.rotation.z = -clampf(frac, 0.0, 1.0) * deg_to_rad(330.0)
 
@@ -576,9 +603,14 @@ func _process(dt: float) -> void:
 	_t += dt
 	if not reduce_motion:
 		var m := get_viewport().get_mouse_position() / Vector2(1920, 1080) - Vector2(0.5, 0.5)
+		# Zoomé sur le chevalet, la caméra ne flotte plus : la toile reste sous la main.
+		var calm := 1.0 - _focus_k
 		_mouse = _mouse.lerp(m, dt * 1.5)
-		camera.position = _cam_base + Vector3(_mouse.x * 0.12 + sin(_t * 0.25) * 0.03, -_mouse.y * 0.06 + sin(_t * 0.4) * 0.01, 0)
-		camera.look_at(_cam_target + Vector3(_mouse.x * 0.05, 0, 0))
+		camera.position = _cam_base + Vector3(_mouse.x * 0.12 + sin(_t * 0.25) * 0.03, -_mouse.y * 0.06 + sin(_t * 0.4) * 0.01, 0) * calm
+		camera.look_at(_cam_target + Vector3(_mouse.x * 0.05, 0, 0) * calm)
+	else:
+		camera.position = _cam_base
+		camera.look_at(_cam_target)
 	_apply_easel()
 	# L'ampoule vacille à peine.
 	_bulb.light_energy = 2.2 * (1.0 + sin(_t * 13.0) * 0.015 + sin(_t * 31.0) * 0.01)

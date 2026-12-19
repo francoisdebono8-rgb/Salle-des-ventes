@@ -69,8 +69,10 @@ func _run() -> void:
 	await _shot("vente_ouverte")
 	var e = main.view
 	var lots := 0
+	var bids := 0
+	var n_going := 0
 	var t := 0.0
-	while main.view_name == "encheres" and t < 60.0:
+	while main.view_name == "encheres" and t < 90.0:
 		await create_timer(0.25).timeout
 		t += 0.25
 		if e._running:
@@ -83,11 +85,23 @@ func _run() -> void:
 				lots += 1
 				await create_timer(0.5).timeout
 				await _shot("adjuge_%d" % lots)
+		if e._buying:
+			var sale: Dictionary = game.astate.sale
+			if sale.bi == 0 and sale.leader == "pote" and sale.count == 1 and bids < 4:
+				bids += 1
+				game.astate.money = maxi(game.astate.money, 5000)
+				e._bid()
+				await create_timer(0.3).timeout
+				await _shot("achat_palette_%d" % bids)
+			if sale.count == 2 and n_going < 2:
+				n_going += 1
+				await _shot("deux_fois_%d" % n_going)
 		if game.astate.sale.is_empty() and e.hammer_btn and not e.hammer_btn.visible:
 			break
 	await create_timer(1.0).timeout
 	await _shot("fin_vente")
 	_check(game.astate.sale.is_empty(), "la vente est finie")
+	_check(bids > 0, "on a levé sa palette pour acheter")
 	print("Argent final : ", game.astate.money, " · lots adjugés : ", lots)
 	main.open("atelier")
 	await _until(func(): return main.view_name == "atelier" and not main.busy, 10.0)
