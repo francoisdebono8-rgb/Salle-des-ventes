@@ -549,7 +549,7 @@ func screen_pos(p: Vector3) -> Vector2:
 func rival_tag_pos(id: String) -> Vector2:
 	var f: Figure3D = rivals.get(id)
 	if f == null: return Vector2(-999, -999)
-	return screen_pos(f.global_position + Vector3(0, 1.75, 0))
+	return screen_pos(f.global_position + Vector3(0, 1.45, 0))
 
 ## Rapproche la caméra de la toile (ou revient à sa place dans la salle).
 func zoom_painting(on: bool) -> void:
