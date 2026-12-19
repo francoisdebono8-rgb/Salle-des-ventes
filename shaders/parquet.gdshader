@@ -16,6 +16,6 @@ void fragment() {
 	float grain = 0.85 + 0.15 * sin((alt > 0.5 ? q.x : q.y) * 90.0 + n * 20.0);
 	vec3 col = mix(wood_a, wood_b, n * 0.7 + alt * 0.2) * grain * mix(0.45, 1.0, seam);
 	ALBEDO = col;
-	ROUGHNESS = 0.35;
-	SPECULAR = 0.6;
+	ROUGHNESS = 0.5;
+	SPECULAR = 0.3;
 }
