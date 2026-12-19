@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/monet.tres" id="1_o1ipk"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_nwq8e"]
+[ext_resource type="Texture2D" path="res://assets/paintings/monet_pie.jpg" id="3_o1q8m"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_rjdqh"]
+
+[sub_resource type="Resource" id="Resource_kunmu"]
+script = ExtResource("2_nwq8e")
+label = "Même mouvement à côté : +1 Multi"
+op = 2
+amount = 1.0
+when = 1
+tag = &"movement"
+
+[resource]
+script = ExtResource("4_rjdqh")
+id = &"monet_pie"
+title = "La Pie"
+artist = ExtResource("1_o1ipk")
+year = 1869
+subject = &"paysage"
+color = &"blanc"
+size = &"petit"
+base_value = 4550
+image = ExtResource("3_o1q8m")
+effects = Array[ExtResource("2_nwq8e")]([SubResource("Resource_kunmu")])

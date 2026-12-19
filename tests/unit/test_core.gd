@@ -2,7 +2,8 @@ extends TestCase
 
 func test_content_loaded() -> void:
 	var db := ContentDB.load_from("res://data")
-	check(db.paintings.size() >= 20, "au moins 20 toiles")
+	check(db.paintings.size() >= 12, "au moins 12 toiles")
+	check(db.paintings.values().all(func(p): return p.image != null), "chaque toile a son image")
 	check(db.rivals.size() >= 2, "au moins 2 rivaux")
 	check(db.forgers.size() >= 1, "au moins un faussaire")
 

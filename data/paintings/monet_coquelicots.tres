@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/monet.tres" id="1_7d8ha"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_1yii4"]
+[ext_resource type="Texture2D" path="res://assets/paintings/monet_coquelicots.jpg" id="3_dqqtp"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_rhk3h"]
+
+[sub_resource type="Resource" id="Resource_kie7b"]
+script = ExtResource("2_1yii4")
+label = "Relance la toile de gauche"
+op = 3
+
+[resource]
+script = ExtResource("4_rhk3h")
+id = &"monet_coquelicots"
+title = "Les Coquelicots"
+artist = ExtResource("1_7d8ha")
+year = 1873
+subject = &"paysage"
+color = &"rouge"
+size = &"petit"
+base_value = 4550
+image = ExtResource("3_dqqtp")
+effects = Array[ExtResource("2_1yii4")]([SubResource("Resource_kie7b")])

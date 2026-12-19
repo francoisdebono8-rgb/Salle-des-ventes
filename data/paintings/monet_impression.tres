@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/monet.tres" id="1_s1cnf"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_5hl2t"]
+[ext_resource type="Texture2D" path="res://assets/paintings/monet_impression.jpg" id="3_jf85y"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_xvjhc"]
+
+[sub_resource type="Resource" id="Resource_vuw6j"]
+script = ExtResource("2_5hl2t")
+label = "2 toiles impressionnisme ou plus : +2 Multi"
+op = 2
+amount = 2.0
+when = 2
+tag = &"impressionnisme"
+
+[resource]
+script = ExtResource("4_xvjhc")
+id = &"monet_impression"
+title = "Impression, soleil levant"
+artist = ExtResource("1_s1cnf")
+year = 1872
+subject = &"marine"
+color = &"bleu"
+base_value = 6500
+image = ExtResource("3_jf85y")
+effects = Array[ExtResource("2_5hl2t")]([SubResource("Resource_vuw6j")])

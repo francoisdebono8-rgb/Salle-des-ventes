@@ -43,6 +43,7 @@ func _run() -> void:
 			RunState.Day.INSPECTION:
 				for l in game.state.selected_lots():
 					await main._on_request({"type": "inspect", "uid": l.uid, "tool": "loupe"})
+					await main._on_request({"type": "inspect", "uid": l.uid, "tool": "uv"})
 				await _press(main._blue)
 			RunState.Day.AUCTION:
 				var st = game.state

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/cezanne.tres" id="1_uuyti"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_hne3c"]
+[ext_resource type="Texture2D" path="res://assets/paintings/cezanne_joueurs.jpg" id="3_ee6hf"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_n6duj"]
+
+[sub_resource type="Resource" id="Resource_bqvyv"]
+script = ExtResource("2_hne3c")
+label = "Même sujet à côté : ×1,5"
+op = 1
+amount = 1.5
+when = 1
+tag = &"subject"
+
+[resource]
+script = ExtResource("4_n6duj")
+id = &"cezanne_joueurs"
+title = "Les Joueurs de cartes"
+artist = ExtResource("1_uuyti")
+year = 1894
+subject = &"scene"
+color = &"ocre"
+base_value = 5500
+image = ExtResource("3_ee6hf")
+effects = Array[ExtResource("2_hne3c")]([SubResource("Resource_bqvyv")])

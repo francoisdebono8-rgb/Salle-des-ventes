@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_b3lfn"]
+
+[resource]
+script = ExtResource("1_b3lfn")
+id = &"cezanne"
+display_name = "Paul Cézanne"
+movement = &"postimpressionnisme"
+era = "1860-1906"
+base_rating = 5500

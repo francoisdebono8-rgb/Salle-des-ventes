@@ -12,6 +12,13 @@ var active := false
 func build() -> void:
 	pass
 
+## Décor de fond (chemin d'image) et opacité du voile sombre posé dessus.
+func background() -> String:
+	return "res://assets/art/bg_salle.jpg"
+
+func background_dim() -> float:
+	return 0.82
+
 ## Texte du bouton bleu (avancer). Vide = bouton caché.
 func primary_text() -> String:
 	return ""

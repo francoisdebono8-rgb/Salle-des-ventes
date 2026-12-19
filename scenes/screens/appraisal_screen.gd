@@ -32,10 +32,12 @@ func _reveal(row: HBoxContainer) -> void:
 		var l: Lot = c.lot
 		if l.is_fake:
 			c.stamp("FAUX", Palette.FAKE)
+			Audio.stamp()
 			Fx.hitstop(get_tree(), Game.bal.hitstop_ms_big)
 			Fx.shake(self, 8)
 		else:
 			c.stamp("VRAI", Palette.REAL)
+			Audio.stamp()
 			Fx.shake(self, 2)
 		var delta := l.true_value - l.price_paid
 		c.set_info("Vaut %s (%s)" % [Fx.francs(l.true_value), ("+" if delta >= 0 else "") + Fx.francs(delta)],

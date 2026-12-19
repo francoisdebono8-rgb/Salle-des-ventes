@@ -27,26 +27,35 @@ func setup(l: Lot, show_estimate := true, show_effect := false) -> PaintingCard:
 	_body.custom_minimum_size = SIZE
 	_body.pivot_offset = SIZE / 2
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body.add_theme_stylebox_override("panel", Palette.panel(Color("2a231d")))
+	_body.add_theme_stylebox_override("panel", Palette.gilded_frame())
 	add_child(_body)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(v)
 	_canvas = ColorRect.new()
 	_canvas.color = Palette.PAINT.get(l.painting.color, Palette.MUTED)
-	_canvas.custom_minimum_size = Vector2(208, 170)
+	_canvas.custom_minimum_size = Vector2(198, 160)
+	_canvas.clip_contents = true
 	v.add_child(_canvas)
-	var t := Palette.label(l.painting.title, 18)
+	if l.painting.image:
+		var img := TextureRect.new()
+		img.texture = l.painting.image
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		img.set_anchors_preset(Control.PRESET_FULL_RECT)
+		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_canvas.add_child(img)
+	var t := Palette.title(l.painting.title, 19, Palette.BG)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size.x = 208
+	t.custom_minimum_size.x = 198
 	v.add_child(t)
-	v.add_child(Palette.label("%s, %d" % [l.painting.artist.display_name, l.painting.year], 15, Palette.MUTED))
-	_info = Palette.label("Estimation : " + Fx.francs(l.estimate) if show_estimate else "", 16, Palette.GOLD)
+	v.add_child(Palette.label("%s, %d" % [l.painting.artist.display_name, l.painting.year], 15, Palette.BURGUNDY))
+	_info = Palette.label("Estimation : " + Fx.francs(l.estimate) if show_estimate else "", 17, Palette.BG)
 	v.add_child(_info)
 	if show_effect and not l.painting.effects.is_empty():
-		var e := Palette.label(l.painting.effects[0].label, 14, Palette.CREAM)
+		var e := Palette.label(l.painting.effects[0].label, 14, Palette.BURGUNDY)
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		e.custom_minimum_size.x = 208
+		e.custom_minimum_size.x = 198
 		v.add_child(e)
 	_stamp = Palette.label("", 44, Palette.FAKE)
 	_stamp.position = Vector2(40, 55)
@@ -58,7 +67,7 @@ func setup(l: Lot, show_estimate := true, show_effect := false) -> PaintingCard:
 	mouse_exited.connect(func(): _hover = false; _apply_pose())
 	return self
 
-func set_info(text: String, color := Palette.GOLD) -> void:
+func set_info(text: String, color := Palette.BG) -> void:
 	_info.text = text
 	_info.add_theme_color_override("font_color", color)
 

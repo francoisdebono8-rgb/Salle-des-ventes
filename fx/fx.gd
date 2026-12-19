@@ -49,3 +49,28 @@ static func francs(v: float) -> String:
 		out = " " + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + s + out + " F"
+
+## Pluie de confettis dorés (adjugé, vernissage qui couvre la dette).
+static func confetti(parent: Control, global_pos: Vector2, amount: int = 18) -> void:
+	var p := CPUParticles2D.new()
+	p.one_shot = true
+	p.amount = amount
+	p.lifetime = 1.2
+	p.explosiveness = 0.95
+	p.direction = Vector2(0, -1)
+	p.spread = 70
+	p.initial_velocity_min = 260
+	p.initial_velocity_max = 520
+	p.gravity = Vector2(0, 900)
+	p.angular_velocity_min = -360
+	p.angular_velocity_max = 360
+	p.scale_amount_min = 6
+	p.scale_amount_max = 11
+	var grad := Gradient.new()
+	grad.set_color(0, Color("d4a94e"))
+	grad.set_color(1, Color("efe3c8", 0.0))
+	p.color_ramp = grad
+	parent.add_child(p)
+	p.global_position = global_pos
+	p.emitting = true
+	parent.get_tree().create_timer(2.0).timeout.connect(p.queue_free)

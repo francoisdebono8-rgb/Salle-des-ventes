@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_qqaxh"]
+
+[resource]
+script = ExtResource("1_qqaxh")
+id = &"vangogh"
+display_name = "Vincent van Gogh"
+movement = &"postimpressionnisme"
+era = "1881-1890"
+base_rating = 7500

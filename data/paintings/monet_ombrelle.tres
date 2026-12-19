@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/monet.tres" id="1_7x561"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_31rxw"]
+[ext_resource type="Texture2D" path="res://assets/paintings/monet_ombrelle.jpg" id="3_pisoy"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_f6xbe"]
+
+[sub_resource type="Resource" id="Resource_72bif"]
+script = ExtResource("2_31rxw")
+label = "Même couleur à côté : +800 F"
+amount = 800.0
+when = 1
+tag = &"color"
+
+[resource]
+script = ExtResource("4_f6xbe")
+id = &"monet_ombrelle"
+title = "La Promenade, la femme à l'ombrelle"
+artist = ExtResource("1_7x561")
+year = 1875
+subject = &"portrait"
+color = &"bleu"
+size = &"grand"
+base_value = 8775
+image = ExtResource("3_pisoy")
+effects = Array[ExtResource("2_31rxw")]([SubResource("Resource_72bif")])

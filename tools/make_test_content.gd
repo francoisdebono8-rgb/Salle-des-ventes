@@ -3,23 +3,16 @@ extends SceneTree
 ## Contenu provisoire, à remplacer par le vrai contenu et les images IA.
 ## Lancer : godot --headless --path . -s tools/make_test_content.gd
 
+## Peintres réels, morts avant 1956 : leurs œuvres sont dans le domaine public.
+## [id, nom, mouvement, époque, cote de base]
 const ARTISTS := [
-	["vasseur", "Mireille Vasseur", "fauvisme", "1905-1920", 4000, ["rouge", "vert"], ["paysage", "nu"]],
-	["delorme", "Augustin Delorme", "impressionnisme", "1875-1900", 6000, ["bleu", "ocre"], ["marine", "paysage"]],
-	["kessler", "Otto Kessler", "expressionnisme", "1910-1930", 3500, ["noir", "rouge"], ["portrait", "scene"]],
-	["marchetti", "Lia Marchetti", "cubisme", "1910-1925", 5000, ["ocre", "noir"], ["nature_morte", "portrait"]],
-	["roussel", "Henri Roussel", "naif", "1890-1910", 2500, ["vert", "bleu"], ["scene", "paysage"]],
-	["aubert", "Camille Aubert", "symbolisme", "1885-1905", 3000, ["bleu", "noir"], ["portrait", "nu"]],
+	["monet", "Claude Monet", "impressionnisme", "1865-1926", 6500],
+	["vangogh", "Vincent van Gogh", "postimpressionnisme", "1881-1890", 7500],
+	["cezanne", "Paul Cézanne", "postimpressionnisme", "1860-1906", 5500],
+	["gauguin", "Paul Gauguin", "synthetisme", "1873-1903", 5000],
+	["seurat", "Georges Seurat", "pointillisme", "1880-1891", 4500],
+	["rousseau", "Henri Rousseau", "naif", "1885-1910", 3500],
 ]
-
-const TITLES := {
-	"marine": ["Port au crépuscule", "Barques à Étretat", "La jetée sous l'orage", "Voiles rouges"],
-	"paysage": ["Oliviers à midi", "Le chemin creux", "Collines en été", "Bord de Seine"],
-	"portrait": ["La femme au chapeau vert", "Le joueur d'échecs", "Portrait de Lucie", "L'homme au foulard"],
-	"nature_morte": ["Citrons et carafe", "La table du café", "Guitare et journal", "Pommes sur nappe"],
-	"nu": ["Baigneuse", "Odalisque bleue", "Nu au miroir"],
-	"scene": ["Bal du dimanche", "Le cirque", "Marché aux fleurs", "La noce"],
-}
 
 func _init() -> void:
 	for d in ["artists", "paintings", "forgeries", "rivals"]:
@@ -29,30 +22,29 @@ func _init() -> void:
 		var ad := ArtistData.new()
 		ad.id = a[0]; ad.display_name = a[1]; ad.movement = a[2]; ad.era = a[3]
 		ad.base_rating = a[4]
-		ad.palette.assign(a[5].map(func(x): return StringName(x)))
-		ad.subjects.assign(a[6].map(func(x): return StringName(x)))
-		ad.style_prompt = "%s painting, %s, oil on canvas, museum lighting" % [a[2], a[3]]
 		_save(ad, "res://data/artists/%s.tres" % a[0])
 		artists[a[0]] = load("res://data/artists/%s.tres" % a[0])
+	# Les toiles viennent de data/source/paintings.json (images dans assets/paintings/).
+	var list: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/source/paintings.json"))
 	var n := 0
-	for a in ARTISTS:
-		var ad: ArtistData = artists[a[0]]
-		for subject in a[6]:
-			for color in a[5]:
-				n += 1
-				var p := PaintingData.new()
-				p.id = StringName("%s_%02d" % [a[0], n])
-				var titles: Array = TITLES[subject]
-				p.title = titles[n % titles.size()]
-				p.artist = ad
-				p.year = 1880 + (n * 7) % 50
-				p.subject = subject
-				p.color = color
-				p.size = [&"petit", &"moyen", &"grand"][n % 3]
-				p.base_value = int(ad.base_rating * [0.6, 0.9, 1.3][n % 3])
-				p.tier = 1
-				p.effects.assign(_effects_for(n, a[2]))
-				_save(p, "res://data/paintings/%s.tres" % p.id)
+	for e in list:
+		n += 1
+		var ad: ArtistData = artists[e.artist]
+		var p := PaintingData.new()
+		p.id = StringName(e.id)
+		p.title = e.title
+		p.artist = ad
+		p.year = int(e.year)
+		p.subject = StringName(e.subject)
+		p.color = StringName(e.color)
+		p.size = [&"petit", &"moyen", &"grand"][n % 3]
+		p.base_value = int(ad.base_rating * [0.7, 1.0, 1.35][n % 3])
+		p.tier = 1
+		var img_path := "res://assets/paintings/%s.jpg" % e.id
+		if ResourceLoader.exists(img_path):
+			p.image = load(img_path)
+		p.effects.assign(_effects_for(n, String(ad.movement)))
+		_save(p, "res://data/paintings/%s.tres" % p.id)
 	var forgers := [
 		["apprenti", "L'apprenti de Montmartre", 1, 2, 3, 1],
 		["copiste", "Le copiste du Louvre", 3, 1, 2, 1],

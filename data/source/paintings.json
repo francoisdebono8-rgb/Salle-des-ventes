@@ -1,0 +1,98 @@
+[
+ {
+  "id": "cezanne_joueurs",
+  "artist": "cezanne",
+  "title": "Les Joueurs de cartes",
+  "year": 1894,
+  "subject": "scene",
+  "color": "ocre"
+ },
+ {
+  "id": "gauguin_femmes",
+  "artist": "gauguin",
+  "title": "Femmes de Tahiti",
+  "year": 1891,
+  "subject": "portrait",
+  "color": "ocre"
+ },
+ {
+  "id": "monet_coquelicots",
+  "artist": "monet",
+  "title": "Les Coquelicots",
+  "year": 1873,
+  "subject": "paysage",
+  "color": "rouge"
+ },
+ {
+  "id": "monet_impression",
+  "artist": "monet",
+  "title": "Impression, soleil levant",
+  "year": 1872,
+  "subject": "marine",
+  "color": "bleu"
+ },
+ {
+  "id": "monet_ombrelle",
+  "artist": "monet",
+  "title": "La Promenade, la femme à l'ombrelle",
+  "year": 1875,
+  "subject": "portrait",
+  "color": "bleu"
+ },
+ {
+  "id": "monet_pie",
+  "artist": "monet",
+  "title": "La Pie",
+  "year": 1869,
+  "subject": "paysage",
+  "color": "blanc"
+ },
+ {
+  "id": "seurat_cirque",
+  "artist": "seurat",
+  "title": "Le Cirque",
+  "year": 1891,
+  "subject": "scene",
+  "color": "ocre"
+ },
+ {
+  "id": "seurat_jatte",
+  "artist": "seurat",
+  "title": "Un dimanche après-midi à la Grande Jatte",
+  "year": 1886,
+  "subject": "scene",
+  "color": "vert"
+ },
+ {
+  "id": "vangogh_autoportrait",
+  "artist": "vangogh",
+  "title": "Autoportrait",
+  "year": 1889,
+  "subject": "portrait",
+  "color": "bleu"
+ },
+ {
+  "id": "vangogh_nuit",
+  "artist": "vangogh",
+  "title": "La Nuit étoilée",
+  "year": 1889,
+  "subject": "paysage",
+  "color": "bleu"
+ },
+ {
+  "id": "vangogh_terrasse",
+  "artist": "vangogh",
+  "title": "Terrasse du café le soir",
+  "year": 1888,
+  "subject": "scene",
+  "color": "jaune"
+ },
+ {
+  "id": "vangogh_tournesols",
+  "artist": "vangogh",
+  "title": "Les Tournesols",
+  "year": 1888,
+  "subject": "nature_morte",
+  "color": "jaune"
+ }
+]

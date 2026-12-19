@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/seurat.tres" id="1_d2bif"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_rrnf8"]
+[ext_resource type="Texture2D" path="res://assets/paintings/seurat_jatte.jpg" id="3_hsbom"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_nm0su"]
+
+[sub_resource type="Resource" id="Resource_ux04m"]
+script = ExtResource("2_rrnf8")
+label = "En vitrine (à gauche) : +1 500 F"
+amount = 1500.0
+when = 3
+
+[resource]
+script = ExtResource("4_nm0su")
+id = &"seurat_jatte"
+title = "Un dimanche après-midi à la Grande Jatte"
+artist = ExtResource("1_d2bif")
+year = 1886
+subject = &"scene"
+color = &"vert"
+size = &"grand"
+base_value = 6075
+image = ExtResource("3_hsbom")
+effects = Array[ExtResource("2_rrnf8")]([SubResource("Resource_ux04m")])

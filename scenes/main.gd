@@ -26,12 +26,26 @@ var _red: Button
 var _fade: ColorRect
 var _title: Control
 var _busy := false
+var _bg: TextureRect
+var _bg_dim: ColorRect
 
 func _ready() -> void:
 	var bg := ColorRect.new()
 	bg.color = Palette.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	# Décor de l'écran du jour, voilé pour que l'interface reste lisible.
+	_bg = TextureRect.new()
+	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
+	_bg_dim = ColorRect.new()
+	_bg_dim.color = Color(Palette.BG, 0.8)
+	_bg_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_dim)
 	_build_frame()
 	_fade = ColorRect.new()
 	_fade.color = Color.BLACK
@@ -39,23 +53,42 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.modulate.a = 0
 	add_child(_fade)
+	# Post-traitement film 1958 (grain, vignette, teinte) par-dessus tout.
+	var film_layer := CanvasLayer.new()
+	film_layer.layer = 100
+	add_child(film_layer)
+	var film := ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/film.gdshader")
+	film.material = mat
+	film_layer.add_child(film)
+	_set_background("res://assets/art/bg_salle.jpg", 0.25)
 	_show_title()
+
+func _set_background(path: String, dim: float) -> void:
+	_bg.texture = load(path) if path != "" and ResourceLoader.exists(path) else null
+	create_tween().tween_property(_bg_dim, "color:a", dim, 0.4)
 
 # --- Gabarit ----------------------------------------------------------------
 
+var _frame: Control
+
 func _build_frame() -> void:
 	var root := HBoxContainer.new()
+	_frame = root
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	var side := PanelContainer.new()
 	side.custom_minimum_size = Vector2(340, 0)
-	side.add_theme_stylebox_override("panel", Palette.panel(Color("0e0c0a")))
+	side.add_theme_stylebox_override("panel", Palette.panel(Color(Palette.BG, 0.88)))
 	root.add_child(side)
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 14)
 	side.add_child(sv)
-	sv.add_child(Palette.label("LA SALLE\nDES VENTES", 30, Palette.GOLD))
+	sv.add_child(Palette.title("La Salle\ndes Ventes", 34, Palette.GOLD))
 	for key in ["debt", "due", "money", "day", "demand", "rep"]:
 		var cap := Palette.label({"debt": "Traite de dimanche", "due": "Échéance", "money": "Argent",
 			"day": "Jour", "demand": "Demande du vendredi", "rep": "Réputation"}[key], 16, Palette.MUTED)
@@ -79,7 +112,7 @@ func _build_frame() -> void:
 	root.add_child(main)
 	var top_panel := PanelContainer.new()
 	top_panel.custom_minimum_size = Vector2(0, 76)
-	top_panel.add_theme_stylebox_override("panel", Palette.panel(Color("181411")))
+	top_panel.add_theme_stylebox_override("panel", Palette.panel(Color(Palette.BURGUNDY, 0.85)))
 	main.add_child(top_panel)
 	_top = HBoxContainer.new()
 	_top.add_theme_constant_override("separation", 18)
@@ -137,19 +170,20 @@ func _refresh_frame() -> void:
 # --- Écrans -----------------------------------------------------------------
 
 func _show_title() -> void:
+	_frame.visible = false
 	_title = PanelContainer.new()
 	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title.add_theme_stylebox_override("panel", Palette.panel(Palette.BG))
+	_title.add_theme_stylebox_override("panel", Palette.panel(Color(Palette.BG, 0.0)))
 	add_child(_title)
 	move_child(_title, _fade.get_index())
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 24)
 	_title.add_child(v)
-	var t := Palette.label("La Salle des ventes", 96, Palette.GOLD)
+	var t := Palette.title("La Salle des Ventes", 120, Palette.CREAM)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var sub := Palette.label("Paris, 1958. Repère les faux. Paie Vautrin.", 28)
+	var sub := Palette.label("PARIS, 1958  ·  REPÈRE LES FAUX  ·  PAIE VAUTRIN", 28, Palette.GOLD)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var row := HBoxContainer.new()
@@ -168,6 +202,7 @@ func _close_title() -> void:
 	await _transition(func():
 		_title.queue_free()
 		_title = null
+		_frame.visible = true
 		_shown_day = -1
 		_show_day())
 
@@ -183,6 +218,7 @@ func _show_day() -> void:
 	if screen.has_signal("restart"):
 		screen.restart.connect(func(): Game.new_run(); _transition(func(): _shown_day = -1; _show_day()))
 	_shown_day = s.day
+	_set_background(screen.background(), screen.background_dim())
 	screen.build()
 	_refresh_frame()
 

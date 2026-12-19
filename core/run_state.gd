@@ -66,9 +66,10 @@ func selected_lots() -> Array[Lot]:
 		if l.selected: out.append(l)
 	return out
 
+## rng_state est écrit en texte : un entier 64 bits perd des chiffres en JSON.
 func to_dict() -> Dictionary:
 	return {
-		"version": 1, "seed": run_seed, "rng_state": rng.state, "week": week, "day": day,
+		"version": 1, "seed": run_seed, "rng_state": str(rng.state), "week": week, "day": day,
 		"city_tier": city_tier, "money": money, "reputation": reputation,
 		"tools": tools.map(func(t): return String(t)), "frames": frames, "next_uid": next_uid,
 		"lots": lots.map(func(l): return l.to_dict()),
@@ -87,7 +88,7 @@ static func from_dict(d: Dictionary, db: ContentDB) -> RunState:
 	var s := RunState.new()
 	s.run_seed = int(d.seed)
 	s.rng = SeededRng.new(s.run_seed)
-	s.rng.state = int(d.rng_state)
+	s.rng.state = String(d.rng_state).to_int()
 	s.week = int(d.week)
 	s.day = int(d.day) as Day
 	s.city_tier = int(d.city_tier)

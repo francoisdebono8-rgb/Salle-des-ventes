@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/gauguin.tres" id="1_6lwnp"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_ua3uh"]
+[ext_resource type="Texture2D" path="res://assets/paintings/gauguin_femmes.jpg" id="3_o4f2n"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_5xjoe"]
+
+[sub_resource type="Resource" id="Resource_nxi2r"]
+script = ExtResource("2_ua3uh")
+label = "En vitrine (à gauche) : +1 500 F"
+amount = 1500.0
+when = 3
+
+[resource]
+script = ExtResource("4_5xjoe")
+id = &"gauguin_femmes"
+title = "Femmes de Tahiti"
+artist = ExtResource("1_6lwnp")
+year = 1891
+subject = &"portrait"
+color = &"ocre"
+size = &"grand"
+base_value = 6750
+image = ExtResource("3_o4f2n")
+effects = Array[ExtResource("2_ua3uh")]([SubResource("Resource_nxi2r")])

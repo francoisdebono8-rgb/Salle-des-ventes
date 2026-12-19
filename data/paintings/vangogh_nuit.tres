@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/vangogh.tres" id="1_msktc"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_fyves"]
+[ext_resource type="Texture2D" path="res://assets/paintings/vangogh_nuit.jpg" id="3_40gr5"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_n42co"]
+
+[sub_resource type="Resource" id="Resource_jmnk6"]
+script = ExtResource("2_fyves")
+label = "2 toiles postimpressionnisme ou plus : +2 Multi"
+op = 2
+amount = 2.0
+when = 2
+tag = &"postimpressionnisme"
+
+[resource]
+script = ExtResource("4_n42co")
+id = &"vangogh_nuit"
+title = "La Nuit étoilée"
+artist = ExtResource("1_msktc")
+year = 1889
+subject = &"paysage"
+color = &"bleu"
+base_value = 7500
+image = ExtResource("3_40gr5")
+effects = Array[ExtResource("2_fyves")]([SubResource("Resource_jmnk6")])

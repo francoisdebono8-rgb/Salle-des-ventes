@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=6 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/vangogh.tres" id="1_q7t0n"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_jc66m"]
+[ext_resource type="Texture2D" path="res://assets/paintings/vangogh_tournesols.jpg" id="3_62xyp"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="4_m1g62"]
+
+[sub_resource type="Resource" id="Resource_qr26x"]
+script = ExtResource("2_jc66m")
+label = "Même mouvement à côté : +1 Multi"
+op = 2
+amount = 1.0
+when = 1
+tag = &"movement"
+
+[resource]
+script = ExtResource("4_m1g62")
+id = &"vangogh_tournesols"
+title = "Les Tournesols"
+artist = ExtResource("1_q7t0n")
+year = 1888
+subject = &"nature_morte"
+color = &"jaune"
+size = &"petit"
+base_value = 5250
+image = ExtResource("3_62xyp")
+effects = Array[ExtResource("2_jc66m")]([SubResource("Resource_qr26x")])

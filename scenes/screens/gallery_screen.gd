@@ -32,7 +32,14 @@ func build() -> void:
 			var empty := Button.new()
 			empty.text = "Cadre vide"
 			empty.custom_minimum_size = PaintingCard.SIZE
-			empty.add_theme_stylebox_override("normal", Palette.panel(Color("1a1613")))
+			var sb := Palette.gilded_frame()
+			sb.bg_color = Color(Palette.BG, 0.75)
+			sb.border_color = Palette.GOLD.darkened(0.25)
+			empty.add_theme_stylebox_override("normal", sb)
+			var sbh := sb.duplicate()
+			sbh.border_color = Palette.GOLD.lightened(0.2)
+			empty.add_theme_stylebox_override("hover", sbh)
+			empty.add_theme_color_override("font_color", Palette.MUTED)
 			empty.pressed.connect(func():
 				if _picked_uid >= 0:
 					request.emit({"type": "hang", "uid": _picked_uid, "frame": i})
@@ -55,7 +62,7 @@ func build() -> void:
 		if s.gallery.has(l.uid):
 			continue
 		var card := PaintingCard.new().setup(l, false, true)
-		card.set_info(("FAUX : " if l.is_fake else "Valeur : ") + Fx.francs(l.true_value), Palette.FAKE if l.is_fake else Palette.GOLD)
+		card.set_info(("FAUX : " if l.is_fake else "Valeur : ") + Fx.francs(l.true_value), Palette.FAKE if l.is_fake else Palette.BG)
 		card.selected = l.uid == _picked_uid
 		card.clicked.connect(func(c):
 			_picked_uid = c.lot.uid
@@ -112,7 +119,9 @@ func play(events: Array[Dictionary]) -> void:
 				await wait(0.9)
 				if e.total >= debt:
 					_total_label.add_theme_color_override("font_color", Color("ff8a3d"))
-					Fx.shake(self, 8)   # les « flammes » : à remplacer par des particules
+					Fx.shake(self, 8)
+					Fx.confetti(self, _total_label.global_position + Vector2(120, 30), 24)
+					Audio.fanfare()
 				await wait(1.2)
 	_playing = false
 

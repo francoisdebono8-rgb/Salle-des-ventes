@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_bbk1d"]
+
+[resource]
+script = ExtResource("1_bbk1d")
+id = &"gauguin"
+display_name = "Paul Gauguin"
+movement = &"synthetisme"
+era = "1873-1903"
+base_rating = 5000
