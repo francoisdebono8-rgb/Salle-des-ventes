@@ -25,7 +25,7 @@ var _steps := 0
 var _out: Dictionary = {}
 
 func light() -> Array:
-	return [Vector2(0.5, 0.45), Vector2(0.9, 0.9), 0.25]
+	return [Vector2(0.5, 0.45), Vector2(0.9, 0.9), 0.0]
 
 func enter() -> void:
 	# La salle 3D remplace le décor du lieu.

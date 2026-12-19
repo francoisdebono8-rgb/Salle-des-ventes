@@ -65,8 +65,8 @@ func _ready() -> void:
 	grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://shaders/film.gdshader")
-	fm.set_shader_parameter("grain", 0.05)
-	fm.set_shader_parameter("vignette", 0.55)
+	fm.set_shader_parameter("grain", 0.03)
+	fm.set_shader_parameter("vignette", 0.3)
 	grain.material = fm
 	film.add_child(grain)
 	Events.game_event.connect(_on_event)

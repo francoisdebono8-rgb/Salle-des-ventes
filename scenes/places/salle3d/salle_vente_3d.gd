@@ -73,19 +73,19 @@ func _ready() -> void:
 func _environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0c0306")
+	env.background_color = Color("1a0c08")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("6a4030")
-	env.ambient_light_energy = 1.1
+	env.ambient_light_color = Color("a07c5c")
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.3
+	env.tonemap_exposure = 1.2
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.08
 	env.glow_hdr_threshold = 1.3
 	env.fog_enabled = true
-	env.fog_light_color = Color("2a160e")
-	env.fog_density = 0.018
+	env.fog_light_color = Color("6a4a32")
+	env.fog_density = 0.007
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.92
 	env.adjustment_contrast = 1.08
@@ -114,11 +114,23 @@ func _room() -> void:
 			Mat3D.box(world, Vector3(0.2, 0.12, 0.42), Vector3(7.84 * sx, 6.6, z), Mat3D.dark_gold())
 	Mat3D.box(world, Vector3(16, 1.2, 0.12), Vector3(0, 0.6, 0.02), Mat3D.wood())
 	# Plafond à caissons.
-	Mat3D.box(world, Vector3(16, 0.2, 22), Vector3(0, 7.5, 9), Mat3D.dark_wood())
+	# Plafond de plâtre crème à caissons dorés, et la verrière de Drouot au milieu :
+	# la lumière du jour tombe sur la salle.
+	var plaster := Mat3D.color(Color("d8c6a2"), 0.9)
+	Mat3D.box(world, Vector3(16, 0.2, 22), Vector3(0, 7.5, 9), plaster)
 	for z in range(0, 21, 2):
-		Mat3D.box(world, Vector3(16, 0.35, 0.25), Vector3(0, 7.25, z), Mat3D.wood())
+		Mat3D.box(world, Vector3(16, 0.35, 0.25), Vector3(0, 7.25, z), Mat3D.color(Color("c9b48a"), 0.8))
 	for x in [-5.0, 0.0, 5.0]:
-		Mat3D.box(world, Vector3(0.25, 0.35, 22), Vector3(x, 7.25, 9), Mat3D.wood())
+		Mat3D.box(world, Vector3(0.25, 0.35, 22), Vector3(x, 7.25, 9), Mat3D.dark_gold())
+	Mat3D.box(world, Vector3(6.0, 0.05, 12.0), Vector3(0, 7.38, 8.0), Mat3D.emissive(Color("fff1d8"), 1.6))
+	for z in range(3, 14, 2):
+		Mat3D.box(world, Vector3(6.0, 0.08, 0.06), Vector3(0, 7.34, z), Mat3D.dark_wood())
+	var day := DirectionalLight3D.new()
+	day.light_color = Color("fff0dc")
+	day.light_energy = 0.55
+	day.shadow_enabled = true
+	day.rotation_degrees = Vector3(-72, 8, 0)
+	world.add_child(day)
 	# Le grand rideau derrière l'estrade : des plis de velours.
 	var curtain := Mat3D.cloth(Color("4a0c16"))
 	var n := 26
@@ -261,9 +273,9 @@ func _easel() -> void:
 func _audience() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1958
-	var coats := [Color("2a2622"), Color("332a24"), Color("1f2226"), Color("3d3128"), Color("2b2b2b"), Color("40302a"), Color("23201c")]
+	var coats := [Color("2a2622"), Color("4a4f58"), Color("1f2a40"), Color("6e5640"), Color("2b2b2b"), Color("5c2228"), Color("8a8676"), Color("3a4a3a"), Color("a08a68")]
 	var hats := ["feutre", "feutre", "feutre", "melon", "cloche", "cloche", "plume", "aucun"]
-	var hat_cols := [Color("2b2724"), Color("3a3430"), Color("1a1818"), Color("4a3e34"), Color("5e1a24"), Color("6a5a48")]
+	var hat_cols := [Color("2b2724"), Color("5a5048"), Color("1a1818"), Color("6a5a48"), Color("7a2430"), Color("c8b896"), Color("2a3448")]
 	var rival_xs := {}
 	for id in RIVALS:
 		rival_xs[RIVALS[id].x] = id
@@ -330,7 +342,7 @@ func _lights() -> void:
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0.5, 4.5, 8.5)
 	fill.light_color = Color("ffc890")
-	fill.light_energy = 1.2
+	fill.light_energy = 1.8
 	fill.omni_range = 9.0
 	world.add_child(fill)
 	# Les lustres.
@@ -347,8 +359,8 @@ func _lights() -> void:
 			var l := OmniLight3D.new()
 			l.position = p + Vector3(-0.3 * sx, 0.3, 0)
 			l.light_color = Color("ffb060")
-			l.light_energy = 0.7
-			l.omni_range = 3.5
+			l.light_energy = 1.2
+			l.omni_range = 4.5
 			world.add_child(l)
 			_flames.append(l)
 	_dust(Vector3(3.0, 3.6, 3.6), Vector3(1.4, 2.6, 1.6))
@@ -399,7 +411,7 @@ func _chandelier(p: Vector3) -> void:
 	crystal.metallic = 0.3
 	crystal.emission_enabled = true
 	crystal.emission = Color("ffcf8a")
-	crystal.emission_energy_multiplier = 0.6
+	crystal.emission_energy_multiplier = 1.4
 	for ring in [[0.53, 12, 0.0], [0.3, 8, 0.35]]:
 		for i in ring[1]:
 			var a: float = TAU * i / ring[1]
@@ -409,9 +421,9 @@ func _chandelier(p: Vector3) -> void:
 			Mat3D.sphere(c, 0.025, cp + Vector3(0, -0.12, 0), crystal, Vector3(0.7, 1.6, 0.7))
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, 0.2, 0)
-	l.light_color = Color("ffb868")
-	l.light_energy = 1.4
-	l.omni_range = 8.0
+	l.light_color = Color("ffc07a")
+	l.light_energy = 3.0
+	l.omni_range = 11.0
 	l.omni_attenuation = 1.2
 	c.add_child(l)
 	_flames.append(l)
@@ -601,7 +613,7 @@ func _process(dt: float) -> void:
 	camera.look_at((_cam_target + par * 0.3).lerp(pose[1], k))
 	for i in _flames.size():
 		var l: OmniLight3D = _flames[i]
-		l.light_energy = (1.4 if i < 3 else 0.7) * (1.0 + (sin(_t * 9.0 + i) * 0.5 + sin(_t * 15.0 + i * 2.0) * 0.3) * 0.08)
+		l.light_energy = (3.0 if i < 3 else 1.2) * (1.0 + (sin(_t * 9.0 + i) * 0.5 + sin(_t * 15.0 + i * 2.0) * 0.3) * 0.08)
 	for i in _chandeliers.size():
 		_chandeliers[i].rotation.z = sin(_t * 0.6 + i) * 0.012 * calm
 	if _gavel_arm:

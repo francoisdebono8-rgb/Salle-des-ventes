@@ -1,8 +1,8 @@
 shader_type spatial;
 // Velours rouge à motif damassé, pour les murs de la salle. Le motif suit les coordonnées
 // du monde, donc il reste à la même taille quelle que soit la taille du mur.
-uniform vec3 base : source_color = vec3(0.30, 0.055, 0.08);
-uniform vec3 motif : source_color = vec3(0.42, 0.09, 0.11);
+uniform vec3 base : source_color = vec3(0.30, 0.065, 0.07);
+uniform vec3 motif : source_color = vec3(0.35, 0.085, 0.085);
 uniform float tile = 0.55;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
