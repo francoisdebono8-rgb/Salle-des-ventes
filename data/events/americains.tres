@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"americains"
+headline = "LES AMÉRICAINS DÉBARQUENT"
+text = "Les rivaux ont des poches pleines : leurs bourses sont multipliées par 1,6."
+kind = &"bourses"
+amount = 1.6
+min_week = 2

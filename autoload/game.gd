@@ -4,6 +4,7 @@ extends Node
 
 const SAVE_PATH := "user://partie.json"
 const SETTINGS_PATH := "user://reglages.cfg"
+const PROFILE_PATH := "user://atelier.json"
 
 var db: ContentDB
 var bal: Balance
@@ -16,6 +17,11 @@ var shake: float = 1.0
 var reduce_flash := false
 var reduce_motion := false
 var seen_intro := false
+## L'atelier de l'oncle : carnets et améliorations, gardés d'une partie à l'autre.
+var profile := Profile.new()
+## Carnets gagnés par la dernière partie terminée (pour l'écran de fin).
+var last_gain := 0
+var _recorded := false
 
 func _ready() -> void:
 	db = ContentDB.load_from("res://data")
@@ -27,6 +33,22 @@ func _ready() -> void:
 		reduce_flash = cfg.get_value("fx", "reduce_flash", false)
 		reduce_motion = cfg.get_value("fx", "reduce_motion", false)
 		seen_intro = cfg.get_value("story", "seen_intro", false)
+	if FileAccess.file_exists(PROFILE_PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PROFILE_PATH))
+		if typeof(d) == TYPE_DICTIONARY:
+			profile = Profile.from_dict(d)
+
+func save_profile() -> void:
+	var f := FileAccess.open(PROFILE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(profile.to_dict()))
+
+## Achète une amélioration de l'atelier (effet à la prochaine partie).
+func buy_unlock(id: String) -> bool:
+	var ok := profile.buy(db.unlocks.get(StringName(id)))
+	if ok:
+		save_profile()
+	return ok
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -39,12 +61,19 @@ func save_settings() -> void:
 func new_run(run_seed: int = -1) -> void:
 	if run_seed < 0:
 		run_seed = randi()
-	state = rules.new_run(run_seed)
+	state = rules.new_run(run_seed, profile.unlocked)
+	_recorded = false
+	last_gain = 0
 	save()
 	Events.state_loaded.emit()
 
 func dispatch(action: Dictionary) -> Array[Dictionary]:
 	var ev := rules.apply(state, action)
+	# Fin de partie : les carnets vont à l'atelier de l'oncle, une seule fois.
+	if state.phase == "fin" and not _recorded:
+		_recorded = true
+		last_gain = profile.record_run(state, bal)
+		save_profile()
 	for e in ev:
 		Events.game_event.emit(e)
 	# Les tics d'enchère et du chrono sont trop fréquents pour sauvegarder à chaque fois.

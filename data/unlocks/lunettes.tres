@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnlockData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unlock_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lunettes"
+display_name = "Les lunettes de l'oncle"
+text = "L'exposition dure 8 secondes de plus."
+cost = 8
+kind = &"expo_plus"
+param = &""
+amount = 8.0
+order = 3

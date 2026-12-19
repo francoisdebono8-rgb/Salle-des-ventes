@@ -77,6 +77,10 @@ func _title() -> void:
 			if not main.continue_run():
 				cont.disabled = true)
 		row.add_child(cont)
+	if Game.profile.runs > 0 or Game.profile.carnets > 0:
+		var at := UI.pill("L'atelier de l'oncle · %d carnets" % Game.profile.carnets, "quiet", 22)
+		at.pressed.connect(func(): main.open_atelier())
+		row.add_child(at)
 	go.grab_focus.call_deferred()
 	for i in [sub, t, pitch, row]:
 		Juice.enter(i, Vector2(-30, 0), 0.5, 0.08 * [sub, t, pitch, row].find(i))

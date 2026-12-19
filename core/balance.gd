@@ -47,6 +47,18 @@ extends Resource
 @export var retro_bonus: float = 2.0
 @export var theme_bonus: float = 1.0
 
+@export_group("Semaine et collection")
+## Chance qu'une semaine (à partir de la 2e) ait un événement à la une.
+@export var event_chance: float = 0.85
+## Un collectionneur rachète une toile à cette part de sa valeur ; un faux connu, au receleur.
+@export var sell_ratio: float = 0.7
+@export var fake_sell_ratio: float = 0.15
+
+@export_group("Atelier de l'oncle (entre deux parties)")
+@export var carnets_per_week: int = 2
+@export var carnets_per_fake: int = 1
+@export var carnets_victory: int = 10
+
 @export_group("Café")
 @export var cafe_offers: int = 3
 @export var relation_slots: int = 5

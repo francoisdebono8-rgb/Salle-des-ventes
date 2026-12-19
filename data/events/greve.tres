@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"greve"
+headline = "GRÈVE DES GARDIENS À DROUOT"
+text = "L'exposition ferme plus tôt : 10 secondes de moins pour examiner les toiles."
+kind = &"chrono"
+amount = -10.0
+min_week = 3

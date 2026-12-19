@@ -9,6 +9,7 @@ var debt_label: Label
 var money_label: Label
 var week_dots: WeekDots
 var rep: Label
+var book_btn: Button
 var _money := 0
 var _debt := 0
 
@@ -39,6 +40,13 @@ func _ready() -> void:
 	rep = UI.text("", 18, UI.MUTED, "hand")
 	rep.position = Vector2(48, 262)
 	add_child(rep)
+	# La collection, toujours à portée : un clic (ou C) ouvre le carnet des toiles.
+	book_btn = UI.pill("", "quiet", 18)
+	book_btn.custom_minimum_size = Vector2(0, 44)
+	book_btn.position = Vector2(40, 296)
+	book_btn.tooltip_text = "Ta collection (C)"
+	book_btn.pressed.connect(func(): if get_parent().has_method("open_collection"): get_parent().open_collection())
+	add_child(book_btn)
 
 func refresh(s: RunState, animate := true) -> void:
 	if s == null:
@@ -60,7 +68,10 @@ func refresh(s: RunState, animate := true) -> void:
 	week_dots.weeks = Game.bal.weeks
 	week_dots.grand = Game.bal.grand_sale_weeks
 	week_dots.queue_redraw()
-	rep.text = "Réputation " + "●".repeat(maxi(0, s.reputation)) + "○".repeat(maxi(0, Game.bal.start_reputation - s.reputation))
+	rep.text = "Réputation " + "●".repeat(maxi(0, s.reputation)) + "○".repeat(maxi(0, s.rep_max - s.reputation))
+	var n := s.collection.size()
+	book_btn.text = "Ta collection · %d toile%s" % [n, "s" if n > 1 else ""]
+	book_btn.reset_size()
 
 ## Le tampon « Payé » (vert) ou « Saisie » (rouge) sur le billet.
 func stamp_note(word: String, color: Color) -> void:

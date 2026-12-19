@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"succession"
+headline = "LA SUCCESSION DURAND-RUEL"
+text = "Un grand marchand liquide son stock : un lot de plus à la vente."
+kind = &"lot_plus"
+amount = 1.0
+min_week = 2

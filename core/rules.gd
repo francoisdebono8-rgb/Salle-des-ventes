@@ -10,15 +10,57 @@ func _init(content: ContentDB, balance: Balance) -> void:
 	db = content
 	bal = balance
 
-func new_run(run_seed: int) -> RunState:
+## perks : ids d'UnlockData achetés à l'atelier de l'oncle (progression d'une partie à l'autre).
+func new_run(run_seed: int, perks: Array = []) -> RunState:
 	var s := RunState.new()
 	s.seed = run_seed
 	s.rng = SeededRng.new(run_seed)
 	s.money = bal.start_money
 	s.reputation = bal.start_reputation
+	s.frames = bal.frames
 	s.tools = bal.starting_tools.map(func(t): return String(t))
+	for id in perks:
+		var u: UnlockData = db.unlocks.get(StringName(id))
+		if u == null: continue
+		s.perks.append(String(id))
+		match String(u.kind):
+			"start_money": s.money += int(u.amount)
+			"start_tool":
+				if not s.tools.has(String(u.param)): s.tools.append(String(u.param))
+			"frame_plus": s.frames += int(u.amount)
+			"rep_plus": s.reputation += int(u.amount)
+	s.rep_max = s.reputation
 	_start_week(s)
 	return s
+
+## Somme des effets d'un type d'amélioration de l'atelier pour cette partie.
+func perk_sum(s: RunState, kind: String) -> float:
+	var total := 0.0
+	for id in s.perks:
+		var u: UnlockData = db.unlocks.get(StringName(id))
+		if u and String(u.kind) == kind:
+			total += u.amount
+	return total
+
+## L'événement de la semaine (ou null).
+func event(s: RunState) -> EventData:
+	return db.events.get(StringName(s.event)) if s.event != "" else null
+
+## Valeur de l'événement s'il est du type demandé, sinon la valeur neutre.
+func ev_amount(s: RunState, kind: String, neutral: float) -> float:
+	var e := event(s)
+	return e.amount if e and String(e.kind) == kind else neutral
+
+## Prix de rachat d'une toile de la collection par un collectionneur (0 = invendable).
+func sell_price(s: RunState, i: int) -> int:
+	if i < 0 or i >= s.collection.size():
+		return 0
+	var c: Dictionary = s.collection[i]
+	var p := db.painting(StringName(c.pid))
+	if p == null:
+		return 0
+	var ratio := bal.fake_sell_ratio if (c.fake and c.known) else ev_amount(s, "collectionneur", bal.sell_ratio)
+	return int(round(p.base_value * ratio / 50.0)) * 50
 
 func apply(s: RunState, a: Dictionary) -> Array[Dictionary]:
 	var t: String = a.get("type", "")
@@ -32,6 +74,9 @@ func apply(s: RunState, a: Dictionary) -> Array[Dictionary]:
 		"hang", "open_doors":
 			if s.phase != "vernissage": return _no("pas_vernissage")
 			return Vernissage.apply(self, s, a)
+		"sell":
+			if not s.phase in ["vernissage", "cafe"]: return _no("pas_le_moment")
+			return _sell(s, a)
 		"vautrin":
 			if s.phase != "dimanche": return _no("pas_dimanche")
 			return _sunday(s)
@@ -83,16 +128,17 @@ func _start_week(s: RunState) -> void:
 	s.grand_rule = ""
 	if bal.is_grand_sale(s.week):
 		s.grand_rule = "whitcomb" if s.week < bal.weeks else "panne"
-	s.expo_time = bal.expo_seconds + rel_sum(s, "chrono_plus")
+	_pick_event(s)
+	s.expo_time = maxf(10.0, bal.expo_seconds + rel_sum(s, "chrono_plus") + perk_sum(s, "expo_plus") + ev_amount(s, "chrono", 0.0))
 	s.theme = String(s.rng.pick(_theme_pool()))
 	s.purses.clear()
 	for r in db.sorted_values(db.rivals):
 		var p: int = bal.rival_purse_start + bal.rival_purse_per_week * (s.week - 1)
 		if s.grand_rule == "whitcomb" and String(r.id) == "americain":
 			p *= 3
-		s.purses[String(r.id)] = p
+		s.purses[String(r.id)] = int(p * ev_amount(s, "bourses", 1.0))
 	s.lots.clear()
-	var n := bal.grand_sale_lots if s.grand_rule != "" else bal.lots_per_week
+	var n := (bal.grand_sale_lots if s.grand_rule != "" else bal.lots_per_week) + int(ev_amount(s, "lot_plus", 0.0))
 	var owned := s.collection.map(func(c): return c.pid)
 	var pool := db.sorted_values(db.paintings).filter(func(p): return not owned.has(String(p.id)))
 	s.rng.shuffle(pool)
@@ -101,7 +147,7 @@ func _start_week(s: RunState) -> void:
 		var extra := db.sorted_values(db.paintings).filter(func(p): return owned.has(String(p.id)))
 		s.rng.shuffle(extra)
 		forced_fake = extra.slice(0, n - pool.size())
-	var share := bal.fake_share_for_week(s.week)
+	var share := minf(0.8, bal.fake_share_for_week(s.week) + ev_amount(s, "faux_plus", 0.0))
 	var fakes_this_week := 0
 	for i in n:
 		var p: PaintingData = pool[i] if i < pool.size() else forced_fake[i - pool.size()]
@@ -118,6 +164,35 @@ func _start_week(s: RunState) -> void:
 	s.receipt = 0
 	s.cafe_offer = []
 
+## Tire l'événement de la semaine (jamais la semaine 1, jamais deux fois de suite).
+func _pick_event(s: RunState) -> void:
+	var last := s.event
+	s.event = ""
+	# Pas d'événement la première semaine, ni pendant une Grande Vente (déjà spéciale).
+	if s.week < 2 or s.grand_rule != "":
+		return
+	var pool := db.sorted_values(db.events).filter(func(e): return e.min_week <= s.week and String(e.id) != last)
+	if pool.is_empty() or not s.rng.chance(bal.event_chance):
+		return
+	s.event = String(s.rng.pick(pool).id)
+
+func _sell(s: RunState, a: Dictionary) -> Array[Dictionary]:
+	var i: int = int(a.get("index", -1))
+	if i < 0 or i >= s.collection.size(): return _no("pas_de_toile")
+	var price := sell_price(s, i)
+	var c: Dictionary = s.collection[i]
+	s.collection.remove_at(i)
+	# Les index accrochés au-delà de la toile vendue reculent d'un cran.
+	var hung := []
+	for k in s.hung:
+		if k == i: continue
+		hung.append(k - 1 if k > i else k)
+	s.hung = hung
+	s.money += price
+	s.stats.sold = int(s.stats.get("sold", 0)) + 1
+	return [{"type": "painting_sold", "index": i, "pid": c.pid, "price": price, "fake": c.fake and c.known},
+		{"type": "money", "money": s.money, "delta": price}]
+
 func _theme_pool() -> Array:
 	var tags := {}
 	for p in db.sorted_values(db.paintings):
@@ -129,7 +204,7 @@ func _theme_pool() -> Array:
 
 func _make_lot(s: RunState, p: PaintingData, fake: bool) -> Dictionary:
 	var lot := {"pid": String(p.id), "fake": fake, "quality": 0, "defects": [],
-		"estimate": p.base_value, "marked": false, "looked": false,
+		"estimate": int(round(p.base_value * ev_amount(s, "estimations", 1.0) / 25.0)) * 25, "marked": false, "looked": false,
 		"sold_to": "", "price": 0}
 	if fake:
 		var forgers := db.sorted_values(db.forgers).filter(func(f): return f.min_tier <= p.tier)
@@ -166,7 +241,7 @@ func _sunday(s: RunState) -> Array[Dictionary]:
 	s.phase = "cafe"
 	var offer := db.sorted_values(db.relations).filter(func(r): return not s.relations.has(String(r.id)))
 	s.rng.shuffle(offer)
-	s.cafe_offer = offer.slice(0, bal.cafe_offers).map(func(r): return String(r.id))
+	s.cafe_offer = offer.slice(0, bal.cafe_offers + int(perk_sum(s, "cafe_plus"))).map(func(r): return String(r.id))
 	ev.append({"type": "cafe_opened", "offer": s.cafe_offer.duplicate()})
 	return ev
 

@@ -7,6 +7,8 @@ var paintings: Dictionary = {}   # id -> PaintingData
 var forgers: Dictionary = {}     # id -> ForgeryProfile
 var rivals: Dictionary = {}      # id -> RivalData
 var relations: Dictionary = {}   # id -> RelationData
+var events: Dictionary = {}      # id -> EventData (l'événement de la semaine)
+var unlocks: Dictionary = {}     # id -> UnlockData (l'atelier de l'oncle)
 
 static func load_from(root: String = "res://data") -> ContentDB:
 	var db := ContentDB.new()
@@ -15,6 +17,8 @@ static func load_from(root: String = "res://data") -> ContentDB:
 	for r in _load_dir(root + "/forgeries"): db.forgers[r.id] = r
 	for r in _load_dir(root + "/rivals"): db.rivals[r.id] = r
 	for r in _load_dir(root + "/relations"): db.relations[r.id] = r
+	for r in _load_dir(root + "/events"): db.events[r.id] = r
+	for r in _load_dir(root + "/unlocks"): db.unlocks[r.id] = r
 	return db
 
 static func _load_dir(path: String) -> Array:

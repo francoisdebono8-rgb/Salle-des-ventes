@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"presse"
+headline = "LA PRESSE S'EMBALLE POUR LA RUE DE SEINE"
+text = "Les critiques viennent au vernissage : la cote de chaque toile vaut 1,5 fois plus."
+kind = &"cote"
+amount = 1.5
+min_week = 2

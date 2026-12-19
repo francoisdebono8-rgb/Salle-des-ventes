@@ -35,6 +35,11 @@ var hud: Hud
 var overlay: Control
 var view: PhaseView
 var view_name := ""
+## Calque des fenêtres par-dessus tout (collection, atelier) : au-dessus de la lumière.
+var popups: CanvasLayer
+## Les boutons du temps en cours, posés au-dessus de l'ombre pour rester lisibles.
+var actions: Control
+var _bar: Control
 var busy := false
 
 func _ready() -> void:
@@ -51,12 +56,19 @@ func _ready() -> void:
 	m.shader = preload("res://shaders/shade.gdshader")
 	shade.material = m
 	add_child(shade)
+	actions = Control.new()
+	actions.set_anchors_preset(Control.PRESET_FULL_RECT)
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(actions)
 	hud = Hud.new()
 	add_child(hud)
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
+	popups = CanvasLayer.new()
+	popups.layer = 5
+	add_child(popups)
 	var film := CanvasLayer.new()
 	film.layer = 10
 	add_child(film)
@@ -94,6 +106,21 @@ func open(name: String, transition := true) -> void:
 	stage.add_child(slide)
 	view = VIEWS[name].new()
 	view.main = self
+	# Les boutons de l'ancien temps s'effacent ; ceux du nouveau vont au-dessus de l'ombre.
+	if _bar:
+		var old_bar := _bar
+		var tw_bar := old_bar.create_tween()
+		tw_bar.tween_property(old_bar, "modulate:a", 0.0, 0.2)
+		tw_bar.tween_callback(old_bar.queue_free)
+	_bar = Control.new()
+	_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	actions.add_child(_bar)
+	view.bar = _bar
+	_bar.modulate.a = 0.0
+	var tw_in := _bar.create_tween()
+	tw_in.tween_interval(TRAVEL * 0.6 if transition else 0.0)
+	tw_in.tween_property(_bar, "modulate:a", 1.0, 0.3)
 	slide.add_child(view)
 	hud.visible = name != "title" and name != "fin"
 	if name != "dimanche":
@@ -220,7 +247,26 @@ func _input(e: InputEvent) -> void:
 			_travel_tween.set_speed_scale(4.0)
 			get_viewport().set_input_as_handled()
 
+## Ouvre le carnet de la collection par-dessus le temps en cours.
+func open_collection() -> void:
+	if Game.state == null or popups.get_node_or_null("Book") or not hud.visible:
+		return
+	var b := CollectionBook.new()
+	b.name = "Book"
+	popups.add_child(b)
+	Audio.whisper()
+
+## L'atelier de l'oncle (progression entre les parties), depuis le titre ou la fin.
+func open_atelier() -> void:
+	if popups.get_node_or_null("Atelier"):
+		return
+	var a := AtelierView.new()
+	a.name = "Atelier"
+	popups.add_child(a)
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and e.keycode == KEY_C and not e.echo:
+		open_collection()
 	if e is InputEventKey and e.pressed and e.keycode == KEY_F11:
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN

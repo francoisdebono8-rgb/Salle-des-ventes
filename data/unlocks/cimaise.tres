@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnlockData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/unlock_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cimaise"
+display_name = "Une cimaise de plus"
+text = "Un sixième cadre au mur de la galerie."
+cost = 14
+kind = &"frame_plus"
+param = &""
+amount = 1.0
+order = 4

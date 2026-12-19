@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/event_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"salon"
+headline = "LE SALON D'AUTOMNE OUVRE SES PORTES"
+text = "Tout le monde ne parle que du thème : le bonus du thème compte double."
+kind = &"theme_x2"
+amount = 2.0
+min_week = 2

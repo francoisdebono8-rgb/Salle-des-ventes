@@ -9,6 +9,7 @@ const SLOT := Vector2(250, 290)
 var slots: Array[FrameSlot] = []
 var hung_nodes: Dictionary = {}      # index de collection -> FramedPainting sur le mur
 var reserve_nodes: Dictionary = {}   # index de collection -> FramedPainting en réserve
+var reserve_extra: Array[Control] = []   # étiquettes de cote et boutons « Vendre »
 var hung: Array = []
 var cote_l: Label
 var times_l: Label
@@ -22,25 +23,37 @@ var _fast := false
 var wall: GalleryWall
 
 func light() -> Array:
-	return [Vector2(0.58, 0.3), Vector2(0.55, 0.45), 0.85]
+	return [Vector2(0.56, 0.45), Vector2(0.62, 0.7), 0.8]
+
+## Taille d'un cadre : rétrécit si l'atelier de l'oncle a ajouté des cimaises.
+func _slot() -> Vector2:
+	var w := minf(SLOT.x, _step() - 40.0)
+	return Vector2(w, SLOT.y * w / SLOT.x)
+
+func _step() -> float:
+	return minf(296.0, 1480.0 / maxf(1.0, s().frames))
 
 func _slot_pos(i: int) -> Vector2:
-	return Vector2(420 + i * 296, 140)
+	return Vector2(420 + i * _step(), 140)
 
 func enter() -> void:
 	wall = GalleryWall.new()
-	wall.slots = Game.bal.frames
+	wall.slots = s().frames
 	wall.slot_pos = _slot_pos(0)
-	wall.slot_step = 296
-	wall.slot_size = SLOT
+	wall.slot_step = _step()
+	wall.slot_size = _slot()
 	put(wall, Vector2.ZERO)
 	put(UI.text("Samedi, le vernissage", 22, UI.GOLD_LIGHT, "hand"), Vector2(1480, 34))
 	var th := UI.text("Thème du salon : %s" % _theme_name(s().theme), 26, UI.CREAM, "hand")
 	put(th, Vector2(1480, 70))
 	th.rotation_degrees = -2
-	for i in Game.bal.frames:
+	var e := Game.rules.event(s())
+	if e and String(e.kind) in ["cote", "theme_x2", "collectionneur"]:
+		var ev_l := UI.wrap(UI.text("À la une : " + e.text, 18, UI.GOLD_LIGHT, "hand"), 400)
+		put(ev_l, Vector2(1480, 104))
+	for i in s().frames:
 		var sl := FrameSlot.new()
-		sl.size = SLOT
+		sl.size = _slot()
 		put(sl, _slot_pos(i))
 		slots.append(sl)
 	cote_l = UI.text("0", 72, COTE_COL, "display")
@@ -50,7 +63,7 @@ func enter() -> void:
 	combos_l = UI.wrap(UI.text("", 20, UI.GOLD_LIGHT, "hand"), 900)
 	combos_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	put(combos_l, Vector2(1105 - 450, 580))
-	reserve_cap = UI.text("Ta réserve : clique une toile pour l'accrocher, clique-la au mur pour la décrocher.", 19, UI.MUTED)
+	reserve_cap = UI.text("Ta réserve : clique une toile pour l'accrocher, clique-la au mur pour la décrocher. Ou vends-la à un collectionneur.", 19, UI.MUTED)
 	put(reserve_cap, Vector2(420, 650))
 	_build_reserve()
 	open_btn = UI.pill("Ouvrir les portes", "primary", 26)
@@ -75,7 +88,7 @@ func enter() -> void:
 	for i in s().collection.size():
 		if s().hangable(i, dress): idx.append(i)
 	idx.sort_custom(func(a, b): return _p(a).base_value > _p(b).base_value)
-	for i in idx.slice(0, Game.bal.frames):
+	for i in idx.slice(0, s().frames):
 		_hang(i, false)
 	_preview()
 	if s().collection.is_empty():
@@ -93,18 +106,31 @@ func _p(i: int) -> PaintingData:
 func _build_reserve() -> void:
 	for n in reserve_nodes.values(): n.queue_free()
 	reserve_nodes.clear()
+	for n in reserve_extra: n.queue_free()
+	reserve_extra.clear()
 	var x := 420.0
 	var dress := Game.rules.rel_has(s(), "maquiller_faux")
 	var left := s().collection.size() - hung.size()
-	var box := minf(150.0, 1440.0 / maxf(1.0, left) - 26.0)
+	var box := minf(150.0, 1440.0 / maxf(1.0, left) - 40.0)
 	for i in s().collection.size():
 		if hung.has(i): continue
 		var c: Dictionary = s().collection[i]
 		var p := _p(i)
 		var sz := FramedPainting.fit(p.image, Vector2(box, box), 7)
 		var f := UI.framed(p.image, sz, 7)
-		put(f, Vector2(x, 700 + (box - sz.y)))
-		x += sz.x + 26
+		put(f, Vector2(x, 690 + (box - sz.y)))
+		# Sous chaque toile : sa cote au vernissage et son prix de revente.
+		var cap := UI.text("cote %s" % UI.francs(Game.bal.cote_of(p.base_value)) if not (c.fake and c.known) else "faux connu", 16, UI.GOLD_LIGHT, "hand")
+		put(cap, Vector2(x, 846))
+		reserve_extra.append(cap)
+		var price := Game.rules.sell_price(s(), i)
+		var sell := UI.pill("Vendre %s" % UI.francs(price), "quiet", 15)
+		sell.custom_minimum_size = Vector2(0, 38)
+		sell.tooltip_text = "Un collectionneur la rachète tout de suite."
+		sell.pressed.connect(func(): _sell(i))
+		put(sell, Vector2(x - 6, 874))
+		reserve_extra.append(sell)
+		x += maxf(sz.x, 150.0) + 40
 		f.tooltip_text = "%s, %s · cote %s" % [p.title, p.artist.display_name, UI.francs(Game.bal.cote_of(p.base_value))]
 		if c.fake and c.known:
 			f.stamp("FAUX", UI.DANGER, 30, false)
@@ -117,7 +143,7 @@ func _build_reserve() -> void:
 		reserve_nodes[i] = f
 
 func _hang(i: int, sound := true) -> void:
-	if _playing or hung.size() >= Game.bal.frames or hung.has(i):
+	if _playing or hung.size() >= s().frames or hung.has(i):
 		if sound: Audio.click("cancel")
 		return
 	if not s().hangable(i, Game.rules.rel_has(s(), "maquiller_faux")):
@@ -130,6 +156,29 @@ func _hang(i: int, sound := true) -> void:
 	_build_reserve()
 	_preview()
 	if sound: Juice.feedback(Juice.SMALL, Vector2.ZERO, self, "projector")
+
+## Vendre une toile de la réserve à un collectionneur : de l'argent tout de suite,
+## une toile de moins pour les vernissages suivants.
+func _sell(i: int) -> void:
+	if _playing: return
+	var f: Control = reserve_nodes.get(i)
+	var at: Vector2 = f.position + f.size / 2 if f else Vector2(960, 760)
+	var ev := act({"type": "sell", "index": i})
+	if ev.is_empty() or ev[0].type != "painting_sold":
+		Audio.click("cancel")
+		return
+	var moved := []
+	for k in hung:
+		moved.append(k - 1 if k > i else k)
+	hung = moved
+	for n in hung_nodes.values(): n.queue_free()
+	hung_nodes.clear()
+	_layout_wall()
+	_build_reserve()
+	_preview()
+	_float("+" + UI.francs(ev[0].price), at, UI.GOLD_LIGHT)
+	Juice.feedback(Juice.MEDIUM, at, self, "hammer")
+	main.hud.refresh(s())
 
 func _unhang(i: int) -> void:
 	if _playing: return
@@ -147,8 +196,8 @@ func _layout_wall() -> void:
 	for slot_i in hung.size():
 		var i: int = hung[slot_i]
 		var p := _p(i)
-		var sz := FramedPainting.fit(p.image, SLOT, 12)
-		var pos := _slot_pos(slot_i) + (SLOT - sz) / 2
+		var sz := FramedPainting.fit(p.image, _slot(), 12)
+		var pos := _slot_pos(slot_i) + (_slot() - sz) / 2
 		if hung_nodes.has(i):
 			hung_nodes[i].position = pos
 			continue

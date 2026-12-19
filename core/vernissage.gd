@@ -16,7 +16,7 @@ static func apply(r: Rules, s: RunState, a: Dictionary) -> Array[Dictionary]:
 				var k := int(i)
 				if not clean.has(k) and s.hangable(k, dress):
 					clean.append(k)
-			s.hung = clean.slice(0, r.bal.frames)
+			s.hung = clean.slice(0, s.frames)
 			return [{"type": "hung", "indices": s.hung.duplicate()}]
 		"open_doors":
 			var res := score(r, s, s.hung)
@@ -65,7 +65,7 @@ static func score(r: Rules, s: RunState, hung: Array) -> Dictionary:
 		if c.fake and c.known:
 			rep_loss += 1   # maquillé par Brunel : il rapporte, mais ça se sait
 			steps.append({"type": "fake_dressed", "index": i, "pid": c.pid})
-		var v := r.bal.cote_of(p.base_value)
+		var v := int(r.bal.cote_of(p.base_value) * r.ev_amount(s, "cote", 1.0))
 		cote += v
 		counted.append(p)
 		steps.append({"type": "cote", "index": i, "pid": c.pid, "value": v, "cote": cote})
@@ -92,7 +92,7 @@ static func score(r: Rules, s: RunState, hung: Array) -> Dictionary:
 			steps.append({"type": "combo", "combo": "ecole", "label": "École : %s" % m.capitalize(), "add": r.bal.school_bonus})
 	var themed := counted.filter(func(p): return p.tags().has(StringName(s.theme))).size()
 	if themed > 0:
-		var per := r.bal.theme_bonus + r.rel_sum(s, "theme_plus")
+		var per := (r.bal.theme_bonus + r.rel_sum(s, "theme_plus")) * r.ev_amount(s, "theme_x2", 1.0)
 		bonus += per * themed
 		steps.append({"type": "combo", "combo": "theme", "label": "Thème du salon ×%d" % themed, "add": per * themed})
 	# Relations.
@@ -106,7 +106,7 @@ static func score(r: Rules, s: RunState, hung: Array) -> Dictionary:
 					bonus += rel.amount * n
 					steps.append({"type": "combo", "combo": "relation", "relation": id, "label": rel.display_name, "add": rel.amount * n})
 			"mur_complet_x2":
-				if hung.size() >= r.bal.frames and counted.size() >= r.bal.frames:
+				if hung.size() >= s.frames and counted.size() >= s.frames:
 					mult *= 1.0 + rel.amount
 					steps.append({"type": "combo", "combo": "mur", "relation": id, "label": rel.display_name, "mul": 1.0 + rel.amount})
 	var engouement := (1.0 + bonus) * mult

@@ -38,6 +38,17 @@ func _run() -> void:
 		match main.view_name:
 			"expo":
 				await create_timer(0.6).timeout
+				if v.news:
+					await create_timer(1.2).timeout
+					await _shot("une_echo")
+					v.news.close()
+					await create_timer(0.5).timeout
+				if game.state.week == 2 and shots != "":
+					main.open_collection()
+					await create_timer(0.8).timeout
+					await _shot("collection")
+					main.popups.get_node("Book")._close()
+					await create_timer(0.4).timeout
 				var fake := -1
 				for i in game.state.lots.size():
 					if game.state.lots[i].fake and not game.state.lots[i].defects.is_empty():

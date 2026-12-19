@@ -55,5 +55,12 @@ func enter() -> void:
 	var title := UI.pill("Écran titre", "quiet", 21)
 	title.pressed.connect(func(): main.open("title"))
 	put(title, Vector2(370, 976))
+	# Ce qui reste de la partie : les carnets de l'oncle.
+	var gain := UI.text("+%d carnets pour l'atelier de l'oncle" % Game.last_gain, 34, UI.GOLD_LIGHT, "display")
+	put(gain, Vector2(1180, 900))
+	Juice.enter(gain, Vector2(0, 30), 0.5, 0.8)
+	var at := UI.pill("L'atelier de l'oncle (%d carnets)" % Game.profile.carnets, "quiet", 21)
+	at.pressed.connect(func(): main.open_atelier())
+	put(at, Vector2(1180, 976))
 	if st.outcome == "gagne":
 		Audio.fanfare()

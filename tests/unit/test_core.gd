@@ -238,3 +238,61 @@ func test_core_does_not_import_view() -> void:
 		var src := FileAccess.get_file_as_string("res://core/" + f)
 		for bad in ["res://scenes", "res://fx", "Fx.", "Audio.", "Game.", "Events.", "Node2D", "Control"]:
 			check(not src.contains(bad), "core/%s ne doit pas dépendre de l'affichage (%s)" % [f, bad])
+
+
+func test_weekly_events_vary_and_apply() -> void:
+	var r := make_rules()
+	check(r.db.events.size() >= 6, "au moins 6 événements")
+	var s := r.new_run(21)
+	eq(s.event, "", "pas d'événement la semaine 1")
+	var seen := {}
+	for seed_value in 40:
+		var t := r.new_run(seed_value)
+		t.phase = "cafe"
+		r.apply(t, {"type": "leave_cafe"})
+		seen[t.event] = true
+		var e := r.event(t)
+		if e and String(e.kind) == "lot_plus":
+			eq(t.lots.size(), r.bal.lots_per_week + 1, "la succession ajoute un lot")
+		if e and String(e.kind) == "estimations":
+			var p := r.db.painting(StringName(t.lots[0].pid))
+			check(t.lots[0].estimate < p.base_value, "le krach baisse les estimations")
+	check(seen.size() >= 5, "les semaines ne se ressemblent pas (%d événements vus)" % seen.size())
+
+func test_sell_painting_to_collector() -> void:
+	var r := make_rules()
+	var s := r.new_run(22)
+	s.phase = "vernissage"
+	var a := _own(s, "vangogh_nuit")
+	var b := _own(s, "monet_pie")
+	var f := _own(s, "seurat_jatte", true, true)
+	s.hung = [a, b, f]
+	var before := s.money
+	var price := r.sell_price(s, a)
+	eq(price, int(round(7500 * r.bal.sell_ratio / 50.0)) * 50, "rachat à 70 %")
+	r.apply(s, {"type": "sell", "index": a})
+	eq(s.money, before + price, "argent encaissé")
+	eq(s.collection.size(), 2, "la toile quitte la collection")
+	eq(s.hung, [0, 1], "les index accrochés suivent")
+	check(r.sell_price(s, 1) < r.db.painting(&"seurat_jatte").base_value * 0.3, "un faux connu part pour une bouchée de pain")
+	s.phase = "expo"
+	eq(r.apply(s, {"type": "sell", "index": 0})[0].type, "rejected", "on ne vend pas pendant l'exposition")
+
+func test_uncle_workshop_perks_and_carnets() -> void:
+	var r := make_rules()
+	var s := r.new_run(23, ["heritage", "radio", "cimaise", "nom"])
+	eq(s.money, r.bal.start_money + 2000, "le bas de laine")
+	check(s.tools.has("radio"), "la radio dès le départ")
+	eq(s.frames, r.bal.frames + 1, "un cadre de plus")
+	eq(s.reputation, r.bal.start_reputation + 1, "un cachet de plus")
+	var p := Profile.new()
+	s.week = 4
+	s.outcome = "saisie"
+	s.stats.fakes_found = 3
+	var gained := p.record_run(s, r.bal)
+	eq(gained, 3 * r.bal.carnets_per_week + 3 * r.bal.carnets_per_fake, "carnets = semaines tenues + faux trouvés")
+	var u: UnlockData = r.db.unlocks[&"heritage"]
+	check(p.buy(u), "achat à l'atelier")
+	check(not p.buy(u), "une seule fois")
+	var back := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	eq(back.unlocked, ["heritage"], "l'atelier est sauvegardé")

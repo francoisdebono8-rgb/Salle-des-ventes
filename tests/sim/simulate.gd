@@ -78,7 +78,7 @@ func play(r: Rules, seed_value: int, prof: Dictionary) -> RunState:
 				for i in s.collection.size():
 					if s.hangable(i, dress): idx.append(i)
 				idx.sort_custom(func(a, b): return r.db.painting(StringName(s.collection[a].pid)).base_value > r.db.painting(StringName(s.collection[b].pid)).base_value)
-				r.apply(s, {"type": "hang", "indices": idx.slice(0, r.bal.frames)})
+				r.apply(s, {"type": "hang", "indices": idx.slice(0, s.frames)})
 				r.apply(s, {"type": "open_doors"})
 			"dimanche":
 				r.apply(s, {"type": "vautrin"})

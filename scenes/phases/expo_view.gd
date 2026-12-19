@@ -26,6 +26,8 @@ var next_btn: Button
 var go_btn: Button
 var _acc := 0.0
 var _closing := false
+## La une de L'Écho (événement de la semaine) : le chrono attend qu'on l'ait lue.
+var news: NewsFlash
 var _last_sec := -1
 
 func light() -> Array:
@@ -88,6 +90,33 @@ func enter() -> void:
 		tool = "loupe"
 	_show(0)
 	_pick_tool(tool)
+	_front_page()
+
+## Le lundi matin, L'Écho des Ventes annonce ce qui change cette semaine.
+func _front_page() -> void:
+	var e := Game.rules.event(s())
+	var head := ""
+	var body := ""
+	if e:
+		head = e.headline
+		body = e.text
+		var tag := UI.wrap(UI.text("À la une : " + e.text, 18, UI.GOLD_LIGHT, "hand"), 360)
+		put(tag, Vector2(1300, 230 if s().grand_rule == "" else 260))
+	elif s().grand_rule != "":
+		head = "GRANDE VENTE À DROUOT"
+		body = _grand_text()
+	if head == "" or s().expo_time < Game.rules.bal.expo_seconds * 0.5:
+		return
+	news = NewsFlash.new()
+	news.headline = head
+	news.body = body
+	news.week = s().week
+	news.dismissed.connect(func(): news = null)
+	# Par-dessus tout (HUD et boutons compris) : on lit la une avant de toucher à quoi que ce soit.
+	if main and main.popups:
+		main.popups.add_child(news)
+	else:
+		add_child(news)
 
 func _grand_text() -> String:
 	match s().grand_rule:
@@ -175,7 +204,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_TAB: _show((lot_i + 1) % s().lots.size())
 
 func _process(dt: float) -> void:
-	if _closing or s().phase != "expo":
+	if _closing or s().phase != "expo" or news != null:
 		return
 	_acc += dt
 	if _acc >= 0.1:
@@ -258,6 +287,10 @@ func _refresh_note() -> void:
 	note_text.reset_size()
 	note.size.y = note_text.size.y + 56
 	note.queue_redraw()
+
+func _exit_tree() -> void:
+	if news and is_instance_valid(news):
+		news.queue_free()
 
 func _close() -> void:
 	if _closing: return

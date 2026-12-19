@@ -4,6 +4,8 @@ extends Control
 ## Quand il a fini, il appelle main.advance() qui ouvre le temps suivant.
 
 var main: Node
+## Le calque des boutons de ce temps (fourni par main, au-dessus de l'ombre).
+var bar: Control
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -26,7 +28,10 @@ func act(a: Dictionary) -> Array[Dictionary]:
 	return Game.dispatch(a)
 
 ## Ajoute un enfant à une position absolue.
+## Les boutons vont sur le calque des actions : ils restent nets même dans l'ombre.
 func put(c: Control, pos: Vector2, parent: Control = null) -> Control:
+	if parent == null and c is Button and bar != null and is_instance_valid(bar):
+		parent = bar
 	(parent if parent else self).add_child(c)
 	c.position = pos
 	return c
