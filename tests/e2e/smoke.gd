@@ -64,7 +64,7 @@ func _run() -> void:
 					var idx: int = game.state.sale_index
 					if game.state.phase != "vente": break
 					if not game.state.current_lot().marked and game.state.money > game.state.sale.price * 2:
-						v.paddle.press()
+						v.paddle.lift_paddle()
 					await create_timer(1.8).timeout
 					if k == 0: await _shot("vente_palette")
 					await _until(func(): return game.state.sale_index != idx or game.state.phase != "vente", 40.0)

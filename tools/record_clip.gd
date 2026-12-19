@@ -75,7 +75,7 @@ func _clip_sale() -> void:
 		sale.rivals[i].noise = 0.0
 	main.open("vente", false)
 	await _wait(1.2)
-	main.view.paddle.press()
+	main.view.paddle.lift_paddle()
 	while game.state.sale_index == 0:
 		await process_frame
 	await _wait(3.2)

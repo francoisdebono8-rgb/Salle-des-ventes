@@ -21,10 +21,10 @@ func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 func _ready() -> void:
-	button_down.connect(press)
+	button_down.connect(lift_paddle)
 	button_up.connect(release)
 
-func press() -> void:
+func lift_paddle() -> void:
 	if up or locked: return
 	up = true
 	raised.emit()
@@ -40,11 +40,11 @@ func _process(dt: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.keycode == KEY_SPACE and not e.echo:
-		if e.pressed: press()
+		if e.pressed: lift_paddle()
 		else: release()
 		get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A:
-		if e.pressed: press()
+		if e.pressed: lift_paddle()
 		else: release()
 
 func _draw() -> void:
