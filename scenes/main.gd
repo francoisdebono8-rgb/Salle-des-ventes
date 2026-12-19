@@ -1,6 +1,7 @@
 extends Control
-## La scène unique du jeu. Le fond (la salle), la lumière, le HUD-objets (billet, pièce,
-## semaines), puis le temps en cours (exposition, vente, vernissage, Vautrin, Café, fin).
+## La scène unique du jeu. Une promenade dans le Paris de 1958 : chaque temps de la semaine
+## a son lieu peint, et la caméra glisse d'un lieu au suivant (travelling, passable d'un clic).
+## Par-dessus : la lumière, le HUD-objets (billet, pièce, semaines).
 ## Toutes les modifications de la partie passent par Game.dispatch().
 
 const VIEWS := {
@@ -13,7 +14,21 @@ const VIEWS := {
 	"fin": preload("res://scenes/phases/end_view.gd"),
 }
 
-var bg: TextureRect
+## Les lieux, de gauche à droite dans l'ordre de la semaine. Le décor peint est optionnel :
+## sans lui, la salle sombre par défaut sert de fond provisoire.
+const PLACES := {
+	"title": {"art": "", "name": "", "sub": ""},
+	"expo": {"art": "res://assets/art/places/drouot_expo.jpg", "name": "Hôtel Drouot", "sub": "Exposition publique, lundi et mardi"},
+	"vente": {"art": "res://assets/art/places/drouot_vente.jpg", "name": "Hôtel Drouot", "sub": "Salle 7, la vente du mercredi"},
+	"vernissage": {"art": "res://assets/art/places/galerie.jpg", "name": "La galerie", "sub": "Rue de Seine, vendredi soir"},
+	"dimanche": {"art": "res://assets/art/places/bureau_vautrin.jpg", "name": "Chez Vautrin", "sub": "Dimanche, l'heure de la traite"},
+	"cafe": {"art": "res://assets/art/places/cafe.jpg", "name": "Le Café des Arts", "sub": "Saint-Germain-des-Prés"},
+	"fin": {"art": "", "name": "", "sub": ""},
+}
+const DEFAULT_ART := "res://assets/art/bg_salle.jpg"
+const TRAVEL := 0.85
+
+var slide: Control
 var shade: ColorRect
 var stage: Control
 var hud: Hud
@@ -24,13 +39,11 @@ var busy := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg = TextureRect.new()
-	bg.texture = preload("res://assets/art/bg_salle.jpg")
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	stage = Control.new()
+	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_PASS
+	stage.clip_contents = true
+	add_child(stage)
 	shade = ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -38,10 +51,6 @@ func _ready() -> void:
 	m.shader = preload("res://shaders/shade.gdshader")
 	shade.material = m
 	add_child(shade)
-	stage = Control.new()
-	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stage.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(stage)
 	hud = Hud.new()
 	add_child(hud)
 	overlay = Control.new()
@@ -76,14 +85,16 @@ func open(name: String, transition := true) -> void:
 	if busy:
 		return
 	busy = true
-	if transition and view:
+	var old_slide := slide
+	var travel: bool = transition and old_slide != null and PLACES[name].name != "" and view_name != "title"
+	if transition and old_slide and not travel:
 		await _curtain(true)
-	if view:
-		view.queue_free()
 	view_name = name
+	slide = _make_slide(name)
+	stage.add_child(slide)
 	view = VIEWS[name].new()
 	view.main = self
-	stage.add_child(view)
+	slide.add_child(view)
 	hud.visible = name != "title" and name != "fin"
 	if name != "dimanche":
 		hud.note.clear_stamp()
@@ -95,9 +106,81 @@ func open(name: String, transition := true) -> void:
 	mat.set_shader_parameter("extent", l[1])
 	mat.set_shader_parameter("strength", l[2])
 	view.enter()
-	if transition:
+	if travel:
+		await _travel(old_slide, slide, PLACES[name])
+	elif old_slide:
+		old_slide.queue_free()
+	if transition and not travel:
 		await _curtain(false)
 	busy = false
+
+## Un lieu : son décor peint (ou le fond provisoire) et, par-dessus, le temps qui s'y joue.
+func _make_slide(name: String) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	var art: String = PLACES[name].art
+	if art == "" or not ResourceLoader.exists(art):
+		art = DEFAULT_ART
+	var bg := TextureRect.new()
+	bg.name = "Decor"
+	bg.texture = load(art)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(bg)
+	return c
+
+var _travel_tween: Tween
+
+## Travelling : l'ancien lieu part à gauche, le nouveau arrive de la droite. Le décor
+## glisse un peu moins vite que le lieu (parallaxe), le nom du lieu passe au milieu.
+## Un clic ou Espace accélère le trajet.
+func _travel(from: Control, to: Control, place: Dictionary) -> void:
+	var reduce: bool = Juice.setting("reduce_motion", false)
+	to.position.x = 1920
+	var card := _place_card(place)
+	overlay.add_child(card)
+	card.modulate.a = 0.0
+	var t := TRAVEL * (0.5 if reduce else 1.0)
+	_travel_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_travel_tween.tween_property(from, "position:x", -1920.0, t)
+	_travel_tween.tween_property(to, "position:x", 0.0, t)
+	var fd: Control = from.get_node_or_null("Decor")
+	if fd and not reduce:
+		_travel_tween.tween_property(fd, "position:x", 520.0, t)
+	var td: Control = to.get_node_or_null("Decor")
+	if td and not reduce:
+		td.position.x = -520
+		_travel_tween.tween_property(td, "position:x", 0.0, t)
+	_travel_tween.tween_property(card, "modulate:a", 1.0, t * 0.35)
+	_travel_tween.chain().tween_property(card, "modulate:a", 0.0, 0.25).set_delay(0.15)
+	Audio.whisper()
+	await _travel_tween.finished
+	_travel_tween = null
+	card.queue_free()
+	from.queue_free()
+
+## Le nom du lieu, façon affiche : grand titre, sous-titre manuscrit, filet doré.
+func _place_card(place: Dictionary) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var band := ColorRect.new()
+	band.color = Color(UI.VELVET, 0.72)
+	band.position = Vector2(0, 430)
+	band.size = Vector2(1920, 210)
+	c.add_child(band)
+	var t := UI.text(place.name, 84, UI.CREAM, "display")
+	c.add_child(t)
+	t.reset_size()
+	t.position = Vector2(960 - t.size.x / 2, 452)
+	var sub := UI.text(place.sub, 28, UI.GOLD_LIGHT, "hand")
+	c.add_child(sub)
+	sub.reset_size()
+	sub.position = Vector2(960 - sub.size.x / 2, 572)
+	return c
 
 ## Rideau de velours : tombe puis se relève entre deux temps (0,35 s chacun).
 func _curtain(close: bool) -> void:
@@ -129,6 +212,13 @@ func continue_run() -> bool:
 		advance()
 		return true
 	return false
+
+func _input(e: InputEvent) -> void:
+	if _travel_tween and _travel_tween.is_running():
+		var skip: bool = (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed and e.keycode == KEY_SPACE)
+		if skip:
+			_travel_tween.set_speed_scale(4.0)
+			get_viewport().set_input_as_handled()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.keycode == KEY_F11:
