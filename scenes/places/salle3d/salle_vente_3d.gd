@@ -36,6 +36,10 @@ var _cam_base := Vector3(0.35, 1.55, 12.2)
 var _cam_target := Vector3(0.9, 2.05, 1.6)
 var _mouse := Vector2.ZERO
 var reduce_motion := false
+var zoomed := false
+var _zoom := 0.0
+var _canvas_h := 1.55
+signal zoom_changed(on: bool)
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -78,7 +82,7 @@ func _environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 0.9
+	env.glow_hdr_threshold = 1.3
 	env.fog_enabled = true
 	env.fog_light_color = Color("2a160e")
 	env.fog_density = 0.018
@@ -312,7 +316,7 @@ func _chair(at: Vector3) -> void:
 
 func _lights() -> void:
 	# Projecteurs : sur la toile et sur le commissaire-priseur.
-	_spot(Vector3(2.0, 6.8, 6.5), Vector3(3.3, 2.4, 2.0), 3.2, 18.0, Color("ffe2b0"), true)
+	_spot(Vector3(2.0, 6.8, 6.5), Vector3(3.3, 2.4, 2.0), 1.6, 18.0, Color("ffe2b0"), true)
 	_spot(Vector3(-0.5, 7.0, 5.5), Vector3(0.1, 2.0, 1.9), 2.6, 16.0, Color("ffd9a0"), true)
 	# Un contre-jour chaud venu de l'estrade, pour détacher les silhouettes du public.
 	var rim := OmniLight3D.new()
@@ -491,8 +495,13 @@ func set_lot(tex: Texture2D, caption := "") -> void:
 		w = 1.9
 		h = w / ratio
 	(canvas_mesh.mesh as QuadMesh).size = Vector2(w, h)
-	canvas_mesh.material_override = Mat3D.painting(tex)
+	var m := Mat3D.painting(tex)
+	# La toile garde ses vraies couleurs : elle n'est pas brûlée par le projecteur.
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.9, 0.86, 0.8)
+	canvas_mesh.material_override = m
 	_frame(holder, w, h, 0.14, 0.0)
+	_canvas_h = h
 	lot_label.text = caption
 
 func set_price(text: String) -> void:
@@ -542,7 +551,38 @@ func rival_tag_pos(id: String) -> Vector2:
 	if f == null: return Vector2(-999, -999)
 	return screen_pos(f.global_position + Vector3(0, 1.75, 0))
 
+## Rapproche la caméra de la toile (ou revient à sa place dans la salle).
+func zoom_painting(on: bool) -> void:
+	if on == zoomed: return
+	zoomed = on
+	zoom_changed.emit(on)
+
+## La toile à l'écran (pixels), pour savoir si on clique dessus.
+func painting_rect() -> Rect2:
+	var c := canvas_mesh.global_position
+	var q := (canvas_mesh.mesh as QuadMesh).size
+	var b := canvas_mesh.global_basis
+	var a := screen_pos(c - b.x * q.x / 2 + b.y * q.y / 2)
+	var z := screen_pos(c + b.x * q.x / 2 - b.y * q.y / 2)
+	return Rect2(a, z - a).abs()
+
+func _zoom_pose() -> Array:
+	var c := canvas_mesh.global_position
+	var n := canvas_mesh.global_basis.z.normalized()
+	var d := _canvas_h / (2.0 * tan(deg_to_rad(36.0) / 2.0) * 0.74)
+	return [c + n * d, c]
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		var pos: Vector2 = e.position * Vector2(1920, 1080) / get_viewport().get_visible_rect().size
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and not zoomed:
+			zoom_painting(true)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and zoomed:
+			zoom_painting(false)
+		elif e.button_index == MOUSE_BUTTON_LEFT and (zoomed or painting_rect().has_point(pos)):
+			zoom_painting(not zoomed)
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_Z:
+		zoom_painting(not zoomed)
 	if e is InputEventMouseMotion:
 		_mouse = (e.position / Vector2(get_viewport().get_visible_rect().size)) * 2.0 - Vector2.ONE
 
@@ -552,8 +592,13 @@ func _process(dt: float) -> void:
 	# Caméra : on est assis, on respire, on suit un peu la souris (profondeur).
 	var sway := Vector3(sin(_t * 0.31) * 0.05, sin(_t * 0.47) * 0.03, 0) * calm
 	var par := Vector3(_mouse.x * 0.35, -_mouse.y * 0.15, 0) * calm
-	camera.position = camera.position.lerp(_cam_base + sway + par, dt * 3.0)
-	camera.look_at(_cam_target + par * 0.3)
+	_zoom = move_toward(_zoom, 1.0 if zoomed else 0.0, dt * (3.0 if reduce_motion else 1.6))
+	var k := ease(_zoom, -2.4)
+	var pose := _zoom_pose()
+	var want: Vector3 = (_cam_base + sway + par).lerp(pose[0] + sway * 0.2, k)
+	camera.position = camera.position.lerp(want, minf(1.0, dt * (3.0 + 9.0 * k)))
+	camera.fov = lerpf(48.0, 36.0, k)
+	camera.look_at((_cam_target + par * 0.3).lerp(pose[1], k))
 	for i in _flames.size():
 		var l: OmniLight3D = _flames[i]
 		l.light_energy = (1.4 if i < 3 else 0.7) * (1.0 + (sin(_t * 9.0 + i) * 0.5 + sin(_t * 15.0 + i * 2.0) * 0.3) * 0.08)

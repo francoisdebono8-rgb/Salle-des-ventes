@@ -22,4 +22,8 @@ func _run() -> void:
 	var img := root.get_texture().get_image()
 	img.save_png(out)
 	print("rendu : ", out)
+	s.zoom_painting(true)
+	for i in 120:
+		await process_frame
+	root.get_texture().get_image().save_png(out.replace(".png", "_zoom.png"))
 	quit()

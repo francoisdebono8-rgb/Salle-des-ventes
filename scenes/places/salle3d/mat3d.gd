@@ -20,7 +20,7 @@ static func color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	return m
 
 static func gold() -> StandardMaterial3D:
-	return color(Color("c9a14a"), 0.32, 0.85)
+	return color(Color("b8913e"), 0.5, 0.6)
 
 static func dark_gold() -> StandardMaterial3D:
 	return color(Color("8a6a2a"), 0.45, 0.7)
