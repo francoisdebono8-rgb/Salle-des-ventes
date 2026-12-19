@@ -177,3 +177,63 @@ func _owned(s: RunState, p: PaintingData) -> Lot:
 	l.appraised = true
 	s.collection.append(l)
 	return l
+
+## Va jusqu'au samedi : vernissage vide, puis les Puces.
+func _to_saturday(r: Rules, s: RunState) -> void:
+	r.apply(s, {"type": "next_day"})   # lundi -> mardi
+	r.apply(s, {"type": "next_day"})   # mardi -> (pas de lot) jeudi
+	r.apply(s, {"type": "next_day"})   # jeudi -> vendredi
+	r.apply(s, {"type": "vernissage"})
+
+func test_saturday_between_gallery_and_sunday() -> void:
+	var r := make_rules()
+	var s := r.new_run(11)
+	_to_saturday(r, s)
+	eq(s.day, RunState.Day.SATURDAY, "après le vernissage, on va aux Puces")
+	var ev := r.apply(s, {"type": "next_day"})
+	eq(s.day, RunState.Day.SUNDAY, "après les Puces, Vautrin")
+	check(ev.any(func(e): return e.type == "debt_due"), "la traite est annoncée en arrivant au dimanche")
+
+func test_shop_radio_cadre_assistant() -> void:
+	var r := make_rules()
+	var s := r.new_run(12)
+	s.money = 20000
+	_to_saturday(r, s)
+	eq(r.apply(s, {"type": "buy", "item": "radio"})[0].type, "bought", "la radio s'achète")
+	check(s.tools.has(&"radio"), "la radio rejoint les outils")
+	eq(r.apply(s, {"type": "buy", "item": "radio"})[0].reason, "deja_achete", "une seule radio")
+	var frames := s.frames
+	r.apply(s, {"type": "buy", "item": "cadre"})
+	eq(s.frames, frames + 1, "un cadre de plus")
+	eq(s.gallery.size(), s.frames, "la galerie a autant d'emplacements que de cadres")
+	r.apply(s, {"type": "buy", "item": "assistant"})
+	r.apply(s, {"type": "next_day"})
+	r.apply(s, {"type": "pay"})
+	eq(s.inspection_left, r.bal.inspection_actions + 2, "l'étudiant donne 2 actions de plus le mardi")
+	eq(s.money, 20000 - 3000 - 1500 - 2000 - r.bal.payment_for_week(1) + r.bal.interest_for(20000 - 3000 - 1500 - 2000 - r.bal.payment_for_week(1)), "les prix sont bien débités")
+
+func test_shop_refuses_without_money() -> void:
+	var r := make_rules()
+	var s := r.new_run(13)
+	_to_saturday(r, s)
+	s.money = 100
+	eq(r.apply(s, {"type": "buy", "item": "radio"})[0].reason, "pas_assez_d_argent", "pas d'achat à crédit")
+
+func test_save_roundtrip_keeps_shop_state() -> void:
+	var r := make_rules()
+	var s := r.new_run(14)
+	s.inspection_bonus = 2
+	s.shop_bought.append(&"cadre")
+	var back := RunState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())), r.db)
+	eq(back.inspection_bonus, 2, "bonus d'inspection sauvegardé")
+	eq(back.shop_bought, [&"cadre"] as Array[StringName], "achats du samedi sauvegardés")
+
+func test_advised_ceiling() -> void:
+	var r := make_rules()
+	var s := r.new_run(15)
+	var lot := s.lots[0]
+	var blind := Auction.advised_ceiling(lot, r.bal)
+	lot.inspected_tools.append(&"loupe")
+	check(Auction.advised_ceiling(lot, r.bal) > blind, "inspecter rend plus confiant")
+	lot.found_defects.append(&"signature")
+	eq(Auction.advised_ceiling(lot, r.bal), 0, "un défaut trouvé : ne pas monter")

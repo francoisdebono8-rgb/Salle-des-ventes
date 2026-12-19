@@ -11,7 +11,7 @@ var _view_mode: StringName = &"normal"
 var _view: TextureRect
 
 func background() -> String:
-	return "res://assets/art/bg_salle.jpg"
+	return "decor"
 
 func build() -> void:
 	var s := Game.state
@@ -26,12 +26,12 @@ func build() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
 	h.add_child(list)
-	list.add_child(Palette.title("Sur le chevalet", 26, Palette.GOLD))
+	list.add_child(Palette.heading("Mardi, à l'atelier", 28))
 	for l in lots:
 		var mark := ""
 		if not l.found_defects.is_empty(): mark = "   ⚠"
 		elif not l.inspected_tools.is_empty(): mark = "   ✓"
-		var b := Palette.button(l.painting.title + mark, Palette.BURGUNDY.lightened(0.15) if l.uid == _focus_uid else Palette.PANEL, 17)
+		var b := Palette.button(l.painting.title + mark, Palette.BLUE if l.uid == _focus_uid else Palette.RED, 17)
 		b.custom_minimum_size = Vector2(340, 52)
 		b.pressed.connect(func(): _focus_uid = l.uid; _view_mode = &"normal"; refresh())
 		list.add_child(b)
@@ -125,7 +125,7 @@ func play(events: Array[Dictionary]) -> void:
 			Audio.paddle()
 
 func primary_text() -> String:
-	return "Aller à la vente →"
+	return "Filer à Drouot"
 
 func on_primary() -> void:
 	request.emit({"type": "next_day"})

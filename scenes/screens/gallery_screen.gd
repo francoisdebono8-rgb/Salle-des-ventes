@@ -17,7 +17,8 @@ func build() -> void:
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 16)
 	add_child(v)
-	v.add_child(Palette.label("Accroche tes toiles. Clique une toile, puis un cadre. L'ordre compte.", 22))
+	v.add_child(Palette.heading("Vendredi, le vernissage", 30))
+	v.add_child(Palette.label("Clique une toile de ta réserve, puis un cadre. Les cadres se déclenchent de gauche à droite.", 20, Palette.CREAM))
 	_frames_row = HBoxContainer.new()
 	_frames_row.add_theme_constant_override("separation", 24)
 	v.add_child(_frames_row)
@@ -70,7 +71,7 @@ func build() -> void:
 		reserve.add_child(card)
 
 func primary_text() -> String:
-	return "Ouvrir le vernissage →"
+	return "Ouvrir les portes"
 
 func primary_enabled() -> bool:
 	return not _playing

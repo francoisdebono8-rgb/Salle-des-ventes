@@ -68,6 +68,13 @@ func play(r: Rules, seed_value: int, p: Dictionary) -> RunState:
 				for i in mini(pool.size(), s.frames):
 					r.apply(s, {"type": "hang", "uid": pool[i].uid, "frame": i})
 				r.apply(s, {"type": "vernissage"})
+			RunState.Day.SATURDAY:
+				if p.inspect:
+					var due := r.bal.payment_for_week(s.week)
+					for item in r.db.shop_items():
+						if s.money - item.price >= due * 1.5 + 6000:   # garder de quoi enchérir
+							r.apply(s, {"type": "buy", "item": item.id})
+				r.apply(s, {"type": "next_day"})
 			RunState.Day.SUNDAY:
 				r.apply(s, {"type": "pay"})
 	return s

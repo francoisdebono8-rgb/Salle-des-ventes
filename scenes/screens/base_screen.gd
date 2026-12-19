@@ -1,6 +1,6 @@
 class_name BaseScreen
 extends Control
-## Le centre d'un jour. Le gabarit (colonne gauche, barre haute, 2 boutons bas) est
+## Le centre d'un jour. Le gabarit (bandeau du haut, 2 boutons bas, plan de Paris) est
 ## commun et géré par main.gd ; chaque jour ne fournit que son centre et ses 2 boutons.
 
 signal request(action: Dictionary)
@@ -13,11 +13,14 @@ func build() -> void:
 	pass
 
 ## Décor de fond (chemin d'image) et opacité du voile sombre posé dessus.
+## Le décor vivant de main.gd (la salle des ventes animée). Fourni par main.gd.
+var decor: Node2D
+
 func background() -> String:
-	return "res://assets/art/bg_salle.jpg"
+	return "decor"
 
 func background_dim() -> float:
-	return 0.82
+	return 0.45
 
 ## Texte du bouton bleu (avancer). Vide = bouton caché.
 func primary_text() -> String:

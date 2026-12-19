@@ -7,7 +7,8 @@ func build() -> void:
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.add_theme_constant_override("separation", 18)
 	add_child(v)
-	v.add_child(Palette.label("Catalogue de la vente : cochez jusqu'à %d lots à inspecter." % Game.bal.max_selected_lots, 24))
+	v.add_child(Palette.heading("Lundi, le catalogue de Drouot"))
+	v.add_child(Palette.label("Coche jusqu'à %d lots : tu iras les examiner demain à l'atelier." % Game.bal.max_selected_lots, 22, Palette.CREAM))
 	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 30)
@@ -19,7 +20,7 @@ func build() -> void:
 		card.clicked.connect(func(c): request.emit({"type": "toggle_lot", "uid": c.lot.uid}))
 
 func primary_text() -> String:
-	return "Aller inspecter (%d) →" % Game.state.selected_lots().size()
+	return "Aller à l'atelier (%d)" % Game.state.selected_lots().size()
 
 func secondary_text() -> String:
 	return "Relancer le catalogue (%s)" % Fx.francs(Game.rules.reroll_cost(Game.state))

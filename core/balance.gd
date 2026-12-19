@@ -15,6 +15,9 @@ extends Resource
 @export_group("Catalogue")
 @export var lots_per_week: int = 7
 @export var max_selected_lots: int = 4
+## Aide aux enchères : plafond conseillé = estimation × ce ratio (inspecté / pas inspecté).
+@export var advice_ratio_inspected: float = 1.0
+@export var advice_ratio_blind: float = 0.6
 @export var reroll_base_cost: int = 300
 @export var reroll_cost_growth: int = 300
 @export var fake_share_start: float = 0.25
@@ -24,7 +27,7 @@ extends Resource
 @export var estimate_noise: float = 0.25
 
 @export_group("Inspection")
-@export var inspection_actions: int = 6
+@export var inspection_actions: int = 8
 @export var starting_tools: Array[StringName] = [&"loupe", &"uv"]
 
 @export_group("Enchères")

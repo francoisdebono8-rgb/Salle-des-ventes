@@ -33,7 +33,7 @@ static func generate(s: RunState, db: ContentDB, bal: Balance) -> Array[Dictiona
 			lot.estimate = _round_price(value * (1.0 + noise))
 			lot.true_value = _round_price(value)
 		s.lots.append(lot)
-	s.inspection_left = bal.inspection_actions
+	s.inspection_left = bal.inspection_actions + s.inspection_bonus
 	var tags := [&"marine", &"portrait", &"paysage", &"nature_morte", &"bleu", &"rouge", &"ocre"]
 	s.demand_tag = s.rng.pick(tags)
 	return [{"type": "week_started", "week": s.week, "lots": s.lots.size(), "demand": s.demand_tag}]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopItem" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/shop_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"assistant"
+display_name = "Étudiant des Beaux-Arts"
+description = "Il t'aide à l'atelier : +2 actions d'inspection chaque mardi."
+price = 2000
+kind = 2
+amount = 2
+order = 3

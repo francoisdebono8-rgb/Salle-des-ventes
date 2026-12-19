@@ -3,11 +3,12 @@ extends RefCounted
 ## L'état complet d'une partie. Tout ce qui décrit la partie tient ici, et seulement ici.
 ## Sauvegarder = to_dict(). Charger = from_dict().
 
-enum Day { CATALOGUE, INSPECTION, AUCTION, APPRAISAL, GALLERY, SUNDAY, BANKRUPT }
+## SATURDAY est ajouté en fin d'énumération pour ne pas casser les sauvegardes existantes.
+enum Day { CATALOGUE, INSPECTION, AUCTION, APPRAISAL, GALLERY, SUNDAY, BANKRUPT, SATURDAY }
 
 const DAY_NAMES := {
 	Day.CATALOGUE: "Lundi", Day.INSPECTION: "Mardi", Day.AUCTION: "Mercredi",
-	Day.APPRAISAL: "Jeudi", Day.GALLERY: "Vendredi", Day.SUNDAY: "Dimanche",
+	Day.APPRAISAL: "Jeudi", Day.GALLERY: "Vendredi", Day.SATURDAY: "Samedi", Day.SUNDAY: "Dimanche",
 	Day.BANKRUPT: "Faillite",
 }
 
@@ -20,6 +21,10 @@ var money: int = 0
 var reputation: int = 0
 var tools: Array[StringName] = []
 var frames: int = 4
+## Actions d'inspection gagnées aux Puces (l'étudiant des Beaux-Arts).
+var inspection_bonus: int = 0
+## Objets achetés aux Puces cette semaine (un exemplaire de chaque par samedi).
+var shop_bought: Array[StringName] = []
 var next_uid: int = 1
 
 ## Lots de la semaine (catalogue).
@@ -69,7 +74,8 @@ func selected_lots() -> Array[Lot]:
 ## rng_state est écrit en texte : un entier 64 bits perd des chiffres en JSON.
 func to_dict() -> Dictionary:
 	return {
-		"version": 1, "seed": run_seed, "rng_state": str(rng.state), "week": week, "day": day,
+		"version": 2, "seed": run_seed,
+		"inspection_bonus": inspection_bonus, "shop_bought": shop_bought.map(func(t): return String(t)), "rng_state": str(rng.state), "week": week, "day": day,
 		"city_tier": city_tier, "money": money, "reputation": reputation,
 		"tools": tools.map(func(t): return String(t)), "frames": frames, "next_uid": next_uid,
 		"lots": lots.map(func(l): return l.to_dict()),
@@ -96,6 +102,8 @@ static func from_dict(d: Dictionary, db: ContentDB) -> RunState:
 	s.reputation = int(d.reputation)
 	for t in d.tools: s.tools.append(StringName(t))
 	s.frames = int(d.frames)
+	s.inspection_bonus = int(d.get("inspection_bonus", 0))
+	for t in d.get("shop_bought", []): s.shop_bought.append(StringName(t))
 	s.next_uid = int(d.next_uid)
 	for ld in d.lots: s.lots.append(Lot.from_dict(ld, db))
 	s.reroll_count = int(d.reroll_count)

@@ -38,6 +38,8 @@ func apply(s: RunState, action: Dictionary) -> Array[Dictionary]:
 		[RunState.Day.GALLERY, "hang"]: return _hang(s, int(action.uid), int(action.frame))
 		[RunState.Day.GALLERY, "unhang"]: return _unhang(s, int(action.frame))
 		[RunState.Day.GALLERY, "vernissage"]: return _vernissage(s)
+		[RunState.Day.SATURDAY, "buy"]: return Shop.buy(s, db, bal, StringName(action.item))
+		[RunState.Day.SATURDAY, "next_day"]: return _goto_sunday(s)
 		[RunState.Day.SUNDAY, "pay"]: return _pay(s)
 	return [{"type": "rejected", "reason": "action_impossible", "day": s.day, "action": t}]
 
@@ -134,7 +136,14 @@ func _vernissage(s: RunState) -> Array[Dictionary]:
 		s.reputation += 1
 		ev.append({"type": "reputation", "delta": 1, "total": s.reputation})
 	ev.append({"type": "money", "delta": total, "total": s.money})
-	ev.append_array(_goto(s, RunState.Day.SUNDAY))
+	ev.append_array(_goto(s, RunState.Day.SATURDAY))
+	return ev
+
+# --- Samedi ------------------------------------------------------------------
+
+func _goto_sunday(s: RunState) -> Array[Dictionary]:
+	s.shop_bought.clear()
+	var ev := _goto(s, RunState.Day.SUNDAY)
 	ev.append({"type": "debt_due", "amount": Economy.due(s, bal), "money": s.money})
 	return ev
 

@@ -8,6 +8,14 @@ extends RefCounted
 static func step(price: int, bal: Balance) -> int:
 	return int(ceil(price * (1.0 + bal.bid_step) / 50.0)) * 50
 
+## Plafond conseillé au joueur, avec ce qu'il sait (estimation, ses notes d'inspection).
+## 0 = un défaut a été trouvé : ne pas monter.
+static func advised_ceiling(lot: Lot, bal: Balance) -> int:
+	if not lot.found_defects.is_empty():
+		return 0
+	var ratio := bal.advice_ratio_inspected if not lot.inspected_tools.is_empty() else bal.advice_ratio_blind
+	return int(lot.estimate * ratio / 50.0) * 50
+
 static func open_lot(s: RunState, db: ContentDB, bal: Balance) -> Array[Dictionary]:
 	var lot := s.current_auction_lot()
 	if lot == null:

@@ -33,7 +33,7 @@ func _run() -> void:
 			await create_timer(1.5).timeout
 			await _shot(shots, "%d_%s" % [day + 1, RunState.DAY_NAMES[day]])
 		seen[day] = true
-		if day == RunState.Day.SUNDAY and seen.size() >= 6:
+		if day == RunState.Day.SUNDAY and seen.size() >= 7:
 			break
 		match day:
 			RunState.Day.CATALOGUE:
@@ -60,7 +60,7 @@ func _run() -> void:
 			_:
 				await _press(main._blue)
 		await create_timer(0.2).timeout
-	var ok := seen.size() >= 6
+	var ok := seen.size() >= 7
 	print("Jours affichés : ", seen.keys().map(func(d): return RunState.DAY_NAMES[d]))
 	print("Argent : %d · Collection : %d · Semaine : %d" % [game.state.money, game.state.collection.size(), game.state.week])
 	print("SMOKE " + ("OK" if ok else "ÉCHEC"))

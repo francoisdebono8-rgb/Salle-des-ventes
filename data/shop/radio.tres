@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopItem" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/shop_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"radio"
+display_name = "Appareil de radiographie"
+description = "Voit sous la peinture : le dessin caché et les pigments anachroniques. Le seul outil contre le Corbeau."
+price = 3000
+kind = 0
+tool = &"radio"
+order = 1

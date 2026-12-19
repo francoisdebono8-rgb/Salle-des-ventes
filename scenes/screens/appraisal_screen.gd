@@ -11,7 +11,8 @@ func build() -> void:
 	var fresh: Array[Lot] = []
 	for l in Game.state.collection:
 		fresh.append(l)
-	v.add_child(Palette.label("L'expert examine tes toiles.", 26))
+	v.add_child(Palette.heading("Jeudi, chez l'expert"))
+	v.add_child(Palette.label("Il passe tes achats de la semaine sous la lampe, un par un.", 22, Palette.CREAM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	v.add_child(row)
@@ -45,7 +46,7 @@ func _reveal(row: HBoxContainer) -> void:
 		await wait(0.7)
 
 func primary_text() -> String:
-	return "Préparer la galerie →"
+	return "Rentrer à la galerie"
 
 func on_primary() -> void:
 	request.emit({"type": "next_day"})
