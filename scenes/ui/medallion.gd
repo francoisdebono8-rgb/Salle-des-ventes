@@ -29,6 +29,7 @@ func _draw() -> void:
 	draw_arc(c, radius - 4, 0, TAU, 48, UI.GOLD_LIGHT.darkened(0.2), 1.5)
 	if show_name:
 		var f: Font = UI.F_HAND
-		var nm := rel.display_name
+		var nm := rel.display_name.trim_prefix("La ").trim_prefix("Le ")
+		if nm.length() > 18: nm = nm.get_slice(" ", nm.get_slice_count(" ") - 1)
 		var w := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		draw_string(f, Vector2(size.x / 2 - w / 2, radius * 2 + 26), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UI.CREAM)

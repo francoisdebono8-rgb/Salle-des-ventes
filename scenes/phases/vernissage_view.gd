@@ -67,8 +67,8 @@ func enter() -> void:
 		var m := Medallion.new()
 		m.rel = Game.rules.relation(id)
 		m.radius = 36
-		put(m, Vector2(x - 116, 900))
-		x -= 120
+		put(m, Vector2(x - 150, 900))
+		x -= 175
 	# Accroche par défaut les plus belles toiles accrochables.
 	var dress := Game.rules.rel_has(s(), "maquiller_faux")
 	var idx := []
@@ -263,9 +263,9 @@ func _open_doors() -> void:
 func _receipt(e: Dictionary) -> void:
 	await _wait(0.3)
 	var big := UI.text("0 F", 110, UI.CREAM, "display")
-	put(big, Vector2(1105 - 250, 610))
+	put(big, Vector2(1105 - 250, 700))
 	var cap := UI.text("Recette de la soirée", 24, UI.GOLD_LIGHT, "hand")
-	put(cap, Vector2(1105 - 120, 590))
+	put(cap, Vector2(1105 - 120, 672))
 	var tw := Fx.roll_label(big, 0, e.receipt, Game.bal.counter_roll_s / Game.speed, func(v):
 		big.text = UI.francs(v)
 		big.reset_size()
@@ -283,7 +283,7 @@ func _receipt(e: Dictionary) -> void:
 	var m := UI.text(msg, 26, UI.GREEN.lightened(0.4) if covered else UI.DANGER, "hand")
 	add_child(m)
 	m.reset_size()
-	m.position = Vector2(1105 - m.size.x / 2, 740)
+	m.position = Vector2(1105 - m.size.x / 2, 840)
 	Juice.enter(m)
 	var next := UI.pill("Dimanche : Vautrin passe" if s().phase != "fin" else "Lire L'Écho des Ventes", "primary", 26)
 	next.pressed.connect(func(): main.advance())
