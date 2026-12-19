@@ -20,20 +20,25 @@ var speed_btn: Button
 var _playing := false
 var _fast := false
 var wall: GalleryWall
+var galerie: Galerie3D
 
 func light() -> Array:
-	return [Vector2(0.58, 0.3), Vector2(0.55, 0.45), 0.85]
+	return [Vector2(0.58, 0.3), Vector2(0.55, 0.45), 0.0]
 
 func _slot_pos(i: int) -> Vector2:
 	return Vector2(420 + i * 296, 140)
 
 func enter() -> void:
-	wall = GalleryWall.new()
-	wall.slots = Game.bal.frames
-	wall.slot_pos = _slot_pos(0)
-	wall.slot_step = 296
-	wall.slot_size = SLOT
-	put(wall, Vector2.ZERO)
+	# La galerie en 3D derrière l'interface : le décor peint du lieu s'efface.
+	var deco: Control = get_parent().get_node_or_null("Decor")
+	if deco: deco.visible = false
+	galerie = Galerie3D.new()
+	var centers := []
+	for i in Game.bal.frames:
+		centers.append(_slot_pos(i) + SLOT / 2)
+	get_parent().add_child(galerie)
+	get_parent().move_child(galerie, 0)
+	galerie.build(centers)
 	put(UI.text("Samedi, le vernissage", 22, UI.GOLD_LIGHT, "hand"), Vector2(1480, 34))
 	var th := UI.text("Thème du salon : %s" % _theme_name(s().theme), 26, UI.CREAM, "hand")
 	put(th, Vector2(1480, 70))
@@ -41,6 +46,7 @@ func enter() -> void:
 	for i in Game.bal.frames:
 		var sl := FrameSlot.new()
 		sl.size = SLOT
+		sl.modulate.a = 0.35
 		put(sl, _slot_pos(i))
 		slots.append(sl)
 	cote_l = UI.text("0", 72, COTE_COL, "display")
@@ -208,7 +214,8 @@ func _open_doors() -> void:
 	for n in reserve_nodes.values():
 		create_tween().tween_property(n, "modulate:a", 0.0, 0.3)
 	reserve_cap.visible = false
-	create_tween().tween_property(wall, "modulate", Color(0.5, 0.45, 0.45), 0.5)
+	galerie.open_doors()
+	for sl in slots: sl.visible = false
 	var ev := act({"type": "open_doors"})
 	var cote := 0
 	var eng := 1.0
@@ -216,7 +223,7 @@ func _open_doors() -> void:
 	_set_score(0, 1.0)
 	combos_l.text = ""
 	var lines := []
-	await _wait(0.6)
+	await _wait(2.2)
 	for e in ev:
 		match e.type:
 			"cote":
@@ -226,6 +233,7 @@ func _open_doors() -> void:
 				Juice.bump(cote_l)
 				Audio.note(note)
 				note += 1
+				galerie.light_slot(hung.find(e.index))
 				if f:
 					f.highlight = UI.GOLD_LIGHT
 					Juice.bump(f, 1.06)
@@ -233,6 +241,7 @@ func _open_doors() -> void:
 				await _wait(0.45)
 			"fake_revealed":
 				var f: FramedPainting = hung_nodes.get(e.index)
+				galerie.shun_slot(hung.find(e.index))
 				if f:
 					f.stamp("FAUX", UI.DANGER)
 					f.dim = 0.6
@@ -252,6 +261,7 @@ func _open_doors() -> void:
 				combos_l.text = "  ·  ".join(lines)
 				_set_score(cote, eng)
 				Juice.bump(eng_l, 1.25)
+				galerie.cheer()
 				Audio.note(note)
 				note += 1
 				_float(e.label, eng_l.position + Vector2(eng_l.size.x / 2, -20), ENG_COL)

@@ -21,7 +21,7 @@ func _ready() -> void:
 	note.rotation_degrees = -3
 	note.seal = "V"
 	add_child(note)
-	var cap := UI.text("Traite de Vautrin, dimanche", 18, UI.INK, "hand", false)
+	var cap := UI.text("Traite, dimanche", 18, UI.INK, "hand", false)
 	cap.position = Vector2(24, 18)
 	note.add_child(cap)
 	debt_label = UI.text("0 F", 56, UI.INK, "display", false)

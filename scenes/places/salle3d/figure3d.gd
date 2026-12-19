@@ -11,6 +11,8 @@ var hair := Color("2a1c12")
 var seated := true
 var paddle_number := 0       # 0 = pas de palette
 var breath_speed := 1.0
+var legs := false            # debout en entier (visiteurs de la galerie) : jambes et marche
+var walking := 0.0           # 0 = immobile, 1 = marche (balancement des jambes)
 
 var look_at_x := 0.0         # où il regarde (x du monde), lissé
 var lift := 0.0              # palette levée (0-1), lissé
@@ -23,9 +25,18 @@ var _t := randf() * 10.0
 var _torso: Node3D
 var _head: Node3D
 var _arm: Node3D
+var _legs: Array[Node3D] = []
 
 func build() -> Figure3D:
-	var y0 := 0.45 if seated else 0.0
+	var y0 := 0.45 if seated else (0.8 if legs else 0.0)
+	if legs and not seated:
+		for sx in [-1.0, 1.0]:
+			var hip := Node3D.new()
+			hip.position = Vector3(0.08 * sx, 0.82, 0)
+			add_child(hip)
+			Mat3D.cyl(hip, 0.065, 0.055, 0.78, Vector3(0, -0.39, 0), Mat3D.cloth(coat.darkened(0.35)))
+			Mat3D.box(hip, Vector3(0.1, 0.06, 0.2), Vector3(0, -0.79, -0.04), Mat3D.color(Color("140c08"), 0.4))
+			_legs.append(hip)
 	_torso = Node3D.new()
 	_torso.position = Vector3(0, y0, 0)
 	add_child(_torso)
@@ -128,6 +139,11 @@ func _process(dt: float) -> void:
 	var breathe := sin(_t * 1.6) * 0.008
 	_torso.scale = Vector3(1.0 + breathe, 1.0 - breathe * 0.5 - slump * 0.06, 1.0 + breathe)
 	_torso.rotation.x = slump * 0.18
+	if not _legs.is_empty():
+		var sw := sin(_t * 7.0) * 0.45 * walking
+		_legs[0].rotation.x = sw
+		_legs[1].rotation.x = -sw
+		_torso.position.y = 0.8 + absf(sin(_t * 7.0)) * 0.025 * walking
 	# La tête se tourne vers ce qui l'intéresse, avec un petit tic quand il est nerveux.
 	var dx := look_at_x - global_position.x
 	var yaw := clampf(-dx * 0.18, -0.7, 0.7)
