@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"banquier"
+display_name = "Maître Hulot"
+role = "notaire"
+text = "Les traites de Vautrin baissent de 10 %."
+price = 1500
+kind = &"traite_moins"
+param = &""
+amount = 0.1
+color = Color(0.118, 0.227, 0.165, 1)

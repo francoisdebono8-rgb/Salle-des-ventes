@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"critique_monet"
+display_name = "Odile Marceau"
+role = "chroniqueuse au Figaro"
+text = "+1 engouement par toile de Monet accrochée."
+price = 1100
+kind = &"engouement_par_peintre"
+param = &"monet"
+amount = 1.0
+color = Color(0.184, 0.353, 0.478, 1)

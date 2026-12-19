@@ -4,3 +4,4 @@ extends Node
 
 signal game_event(ev: Dictionary)
 signal state_loaded
+signal atelier_event(ev: Dictionary)

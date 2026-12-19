@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"horloger"
+display_name = "Le Gardien Tissot"
+role = "gardien de la salle"
+text = "L'exposition dure 10 secondes de plus."
+price = 900
+kind = &"chrono_plus"
+param = &""
+amount = 10.0
+color = Color(0.243, 0.243, 0.243, 1)

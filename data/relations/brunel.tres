@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"brunel"
+display_name = "Brunel"
+role = "restaurateur"
+text = "Un faux repéré peut être accroché quand même (réputation -1)."
+price = 1300
+kind = &"maquiller_faux"
+param = &""
+amount = 1.0
+color = Color(0.290, 0.227, 0.118, 1)

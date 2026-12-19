@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"comtesse"
+display_name = "La Comtesse de Rocheval"
+role = "mécène"
+text = "Mur complet (5 toiles) : engouement ×2."
+price = 1600
+kind = &"mur_complet_x2"
+param = &""
+amount = 1.0
+color = Color(0.478, 0.122, 0.227, 1)
