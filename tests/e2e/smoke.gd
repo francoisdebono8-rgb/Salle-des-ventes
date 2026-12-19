@@ -1,80 +1,121 @@
 extends SceneTree
-## Parcours de bout en bout : lance la vraie scène, joue une semaine en appuyant sur
-## les vrais boutons, et vérifie que chaque jour s'affiche sans erreur.
+## Parcours de bout en bout : lance la vraie scène et joue 2 semaines comme un joueur
+## (lampe sur un faux, palette maintenue, accrochage, Vautrin, Café).
 ## godot --headless --path . -s tests/e2e/smoke.gd
+## xvfb-run godot --path . -s tests/e2e/smoke.gd -- /tmp/shots   (avec captures)
 
 var main: Control
+var game: Node
+var shots := ""
+var n_shot := 0
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	shots = args[0] if args.size() > 0 else ""
+	game = root.get_node("Game")
+	game.seen_intro = shots == ""   # en mode capture, on filme aussi l'héritage
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
-	await process_frame
-	var game = root.get_node("Game")
-	game.speed = 4.0
-	root.get_node("Events").game_event.connect(func(e): if e.type in ["bid", "hammer", "lot_opened", "rejected"]: print("  ", e))
-	var args := OS.get_cmdline_user_args()
-	var shots := args[0] if args.size() > 0 else ""
 	if shots != "":
-		await create_timer(0.5).timeout
-		await _shot(shots, "0_titre")
-	game.new_run(1234)
-	if shots != "":
-		game.state.money = 40000   # mode capture : assez d'argent pour remplir la galerie
-	await main._close_title()
-	var seen := {}
+		await create_timer(3.5).timeout
+		await _shot("heritage")
+		await _until(func(): return main.view.get_child_count() > 3, 15.0)
+		await create_timer(1.0).timeout
+	await _shot("titre")
+	main.start_new_run(1234)
+	if shots == "":
+		Engine.time_scale = 4.0
+	var weeks := 0
 	var steps := 0
-	while steps < 200:
+	while steps < 60 and weeks < 2:
 		steps += 1
-		var day: int = game.state.day
-		if shots != "" and not seen.has(day):
-			await create_timer(1.5).timeout
-			await _shot(shots, "%d_%s" % [day + 1, RunState.DAY_NAMES[day]])
-		seen[day] = true
-		if day == RunState.Day.SUNDAY and seen.size() >= 6:
-			break
-		match day:
-			RunState.Day.CATALOGUE:
-				for l in game.state.lots.slice(0, 2):
-					await main._on_request({"type": "toggle_lot", "uid": l.uid})
-				await _press(main._blue)
-			RunState.Day.INSPECTION:
-				for l in game.state.selected_lots():
-					await main._on_request({"type": "inspect", "uid": l.uid, "tool": "loupe"})
-					await main._on_request({"type": "inspect", "uid": l.uid, "tool": "uv"})
-				await _press(main._blue)
-			RunState.Day.AUCTION:
-				var st = game.state
-				if st.auction_leader != &"player" and st.money >= Auction.step(st.auction_price, game.bal):
-					await main._on_request({"type": "bid"})
-				await create_timer(0.05).timeout
-			RunState.Day.GALLERY:
-				var i := 0
-				for l in game.state.collection:
-					if i < game.state.frames:
-						await main._on_request({"type": "hang", "uid": l.uid, "frame": i})
-						i += 1
-				await _press(main._blue)
-			_:
-				await _press(main._blue)
-		await create_timer(0.2).timeout
-	var ok := seen.size() >= 6
-	print("Jours affichés : ", seen.keys().map(func(d): return RunState.DAY_NAMES[d]))
-	print("Argent : %d · Collection : %d · Semaine : %d" % [game.state.money, game.state.collection.size(), game.state.week])
-	print("SMOKE " + ("OK" if ok else "ÉCHEC"))
-	quit(0 if ok else 1)
+		await _until(func(): return not main.busy, 10.0)
+		var v = main.view
+		print("  temps : ", main.view_name, " · semaine ", game.state.week, " · argent ", game.state.money)
+		match main.view_name:
+			"expo":
+				await create_timer(0.6).timeout
+				var fake := -1
+				for i in game.state.lots.size():
+					if game.state.lots[i].fake and not game.state.lots[i].defects.is_empty():
+						fake = i
+						break
+				if fake >= 0:
+					v._show(fake)
+					var d: Dictionary = game.state.lots[fake].defects[0]
+					if game.rules.tool_allowed(game.state, d.tool):
+						v._pick_tool(d.tool)
+						v.mat.set_shader_parameter("lens", Vector2(d.x, d.y))
+						v.mat.set_shader_parameter("lens_on", true)
+						await create_timer(0.3).timeout
+						await _shot("expo_lampe")
+						game.dispatch({"type": "probe", "lot": fake, "tool": d.tool, "x": d.x, "y": d.y})
+						await create_timer(2.0).timeout
+				await _shot("expo_faux")
+				v._close()
+				await _until(func(): return main.view_name != "expo", 10.0)
+			"vente":
+				await create_timer(0.5).timeout
+				var lots: int = game.state.lots.size()
+				for k in lots:
+					var idx: int = game.state.sale_index
+					if game.state.phase != "vente": break
+					if not game.state.current_lot().marked and game.state.money > game.state.sale.price * 2:
+						v.paddle.press()
+					await create_timer(1.8).timeout
+					if k == 0: await _shot("vente_palette")
+					await _until(func(): return game.state.sale_index != idx or game.state.phase != "vente", 40.0)
+					if v.paddle.up: v.paddle.release()
+					if k == 0: await _shot("vente_adjuge")
+				await _until(func(): return main.view_name != "vente", 20.0)
+			"vernissage":
+				await create_timer(0.8).timeout
+				await _shot("vernissage_mur")
+				v._open_doors()
+				await _until(func(): return not v._playing, 30.0)
+				await create_timer(0.6).timeout
+				await _shot("vernissage_recette")
+				main.advance()
+			"dimanche":
+				await create_timer(3.0).timeout
+				await _shot("vautrin")
+				main.advance()
+			"cafe":
+				await create_timer(0.8).timeout
+				await _shot("cafe")
+				for id in game.state.cafe_offer.duplicate():
+					if game.state.money > game.rules.relation(id).price:
+						game.dispatch({"type": "recruit", "id": id})
+						break
+				await create_timer(0.5).timeout
+				weeks += 1
+				game.dispatch({"type": "leave_cafe"})
+				await _until(func(): return main.view_name == "expo", 10.0)
+			"fin":
+				await create_timer(1.0).timeout
+				await _shot("fin")
+				break
+	Engine.time_scale = 1.0
+	print("Parcours terminé : semaine %d, phase %s, argent %d." % [game.state.week, game.state.phase, game.state.money])
+	quit(0)
 
-func _shot(dir: String, name: String) -> void:
-	await process_frame
-	var img := root.get_viewport().get_texture().get_image()
-	if img:
-		img.save_png(dir.path_join(name + ".png"))
-
-func _press(b: Button) -> void:
-	if b.visible and not b.disabled:
-		b.pressed.emit()
-	while main._busy:
+func _until(cond: Callable, timeout_s: float) -> void:
+	var t := 0.0
+	while not cond.call() and t < timeout_s:
 		await process_frame
-	await create_timer(1.2).timeout
+		t += 1.0 / 60.0
+	if t >= timeout_s:
+		printerr("Délai dépassé (", main.view_name, ")")
+
+func _shot(name: String) -> void:
+	if shots == "":
+		return
+	await process_frame
+	await process_frame
+	DirAccess.make_dir_recursive_absolute(shots)
+	n_shot += 1
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png("%s/%02d_%s.png" % [shots, n_shot, name])

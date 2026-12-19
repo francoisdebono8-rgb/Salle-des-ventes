@@ -7,6 +7,8 @@ const SCALE := [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24]
 var _tone: AudioStreamWAV
 var _thump: AudioStreamWAV
 var _knock: AudioStreamWAV
+var _noise: AudioStreamWAV
+var _sigh: AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 
@@ -14,7 +16,9 @@ func _ready() -> void:
 	_tone = _make_tone(440.0, 0.16)
 	_thump = _make_hit(70.0, 0.35, 0.6)
 	_knock = _make_hit(180.0, 0.12, 0.9)
-	for i in 6:
+	_noise = _make_noise(0.35, 9.0, 0.25)
+	_sigh = _make_noise(0.6, 4.0, 0.9)
+	for i in 10:
 		var p := AudioStreamPlayer.new()
 		p.stream = _tone
 		p.volume_db = -10
@@ -45,12 +49,59 @@ func fanfare() -> void:
 		note(7 + i * 2)
 		await get_tree().create_timer(0.07).timeout
 
-func _play(pitch: float, stream: AudioStream = null) -> void:
+## Clic d'interface : un son distinct pour avancer, confirmer, annuler.
+func click(kind := "confirm") -> void:
+	match kind:
+		"confirm": _play(1.5, _tone, -14)
+		"cancel": _play(0.75, _tone, -14)
+		_: _play(1.2, _knock, -12)
+
+## Tic de l'enchère : de plus en plus aigu à mesure que le prix monte (n = nombre de pas).
+func tick(n: int) -> void:
+	_play(minf(1.0 + n * 0.035, 2.4), _knock, -8)
+
+## Un rival lâche : un soupir (souffle grave).
+func sigh() -> void:
+	_play(0.7, _sigh, -6)
+
+## Faux repéré : un chuchotement, puis le tampon.
+func whisper() -> void:
+	_play(1.6, _noise, -8)
+	stamp()
+
+## Une fois, deux fois…
+func going(n: int) -> void:
+	_play(0.9 - n * 0.06, _thump, -4)
+
+## Projecteur qui s'allume au vernissage.
+func projector() -> void:
+	_play(2.2, _knock, -6)
+
+func _play(pitch: float, stream: AudioStream = null, db: float = -10.0) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream if stream else _tone
 	p.pitch_scale = pitch
+	p.volume_db = db
 	p.play()
+
+## Souffle filtré (chuchotement, soupir) : bruit adouci, enveloppe en cloche.
+func _make_noise(dur: float, decay: float, smooth: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var y := 0.0
+	for i in n:
+		var t := float(i) / rate
+		y = lerpf(randf_range(-1, 1), y, smooth)
+		var env := minf(1.0, t * 30.0) * exp(-t * decay)
+		data.encode_s16(i * 2, int(clampf(y * env * 1.6, -1, 1) * 26000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
 
 ## Choc percussif : sinus qui descend + bruit, enveloppe très sèche.
 func _make_hit(freq: float, dur: float, noise: float) -> AudioStreamWAV:
