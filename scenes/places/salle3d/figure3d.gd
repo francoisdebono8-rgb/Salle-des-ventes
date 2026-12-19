@@ -11,6 +11,7 @@ var hair := Color("2a1c12")
 var seated := true
 var paddle_number := 0       # 0 = pas de palette
 var breath_speed := 1.0
+var face := false            # yeux, sourcils, moustache (vu de face)
 var legs := false            # debout en entier (visiteurs de la galerie) : jambes et marche
 var walking := 0.0           # 0 = immobile, 1 = marche (balancement des jambes)
 
@@ -56,6 +57,13 @@ func build() -> Figure3D:
 	Mat3D.sphere(_head, 0.1, Vector3(0, 0.06, 0), Mat3D.skin(), Vector3(0.95, 1.12, 1.0))
 	Mat3D.sphere(_head, 0.106, Vector3(0, 0.07, 0.025), Mat3D.cloth(hair), Vector3(1.04, 1.06, 0.98))
 	_build_hat()
+	if face:
+		var ink := Mat3D.color(Color("1a120c"), 0.5)
+		for sx in [-1.0, 1.0]:
+			Mat3D.sphere(_head, 0.013, Vector3(0.035 * sx, 0.075, -0.093), ink)
+			Mat3D.box(_head, Vector3(0.035, 0.008, 0.01), Vector3(0.035 * sx, 0.105, -0.092), Mat3D.cloth(hair))
+		Mat3D.sphere(_head, 0.018, Vector3(0, 0.05, -0.102), Mat3D.skin(), Vector3(0.8, 1.2, 1))
+		Mat3D.box(_head, Vector3(0.06, 0.012, 0.012), Vector3(0, 0.022, -0.095), Mat3D.cloth(hair.darkened(0.2)))
 	# Bras droit (côté +x) : il porte la palette.
 	_arm = Node3D.new()
 	_arm.position = Vector3(0.21, body_h - 0.06, 0)
@@ -95,6 +103,9 @@ func _build_hat() -> void:
 		"melon":
 			Mat3D.sphere(_head, 0.115, Vector3(0, 0.17, 0), m, Vector3(1, 0.85, 1))
 			Mat3D.torus(_head, 0.11, 0.17, Vector3(0, 0.13, 0), m)
+		"casquette":
+			Mat3D.sphere(_head, 0.115, Vector3(0, 0.14, 0.0), m, Vector3(1.1, 0.5, 1.15))
+			Mat3D.box(_head, Vector3(0.16, 0.012, 0.09), Vector3(0, 0.12, -0.13), m)
 		"cloche":
 			Mat3D.sphere(_head, 0.125, Vector3(0, 0.12, 0.01), m, Vector3(1.05, 0.95, 1.05))
 			Mat3D.cyl(_head, 0.15, 0.16, 0.012, Vector3(0, 0.06, 0.01), m)

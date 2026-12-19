@@ -10,6 +10,9 @@ var _knock: AudioStreamWAV
 var _noise: AudioStreamWAV
 var _sigh: AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []
+var _scrub: AudioStreamPlayer
+var _scrub_to := -60.0
+var _coin: AudioStreamWAV
 var _next := 0
 
 func _ready() -> void:
@@ -18,12 +21,43 @@ func _ready() -> void:
 	_knock = _make_hit(180.0, 0.12, 0.9)
 	_noise = _make_noise(0.35, 9.0, 0.25)
 	_sigh = _make_noise(0.6, 4.0, 0.9)
+	_coin = _make_tone(1320.0, 0.09)
+	# Le frottement : un souffle filtré en boucle, dont le volume suit la vitesse du geste.
+	var loop := _make_noise(1.0, 0.0, 0.55)
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_end = 22050
+	_scrub = AudioStreamPlayer.new()
+	_scrub.stream = loop
+	_scrub.volume_db = -60
+	add_child(_scrub)
+	_scrub.play()
 	for i in 10:
 		var p := AudioStreamPlayer.new()
 		p.stream = _tone
 		p.volume_db = -10
 		add_child(p)
 		_players.append(p)
+
+## Frottement de la toile : level 0 (main immobile) à 1 (geste rapide).
+func scrub(level: float) -> void:
+	_scrub_to = -60.0 if level <= 0.01 else lerpf(-24.0, -8.0, clampf(level, 0.0, 1.0))
+
+func _process(dt: float) -> void:
+	if _scrub:
+		_scrub.volume_db = move_toward(_scrub.volume_db, _scrub_to, dt * 240.0)
+		_scrub.pitch_scale = 0.9 + clampf((_scrub.volume_db + 24.0) / 16.0, 0.0, 1.0) * 0.4
+
+## Pièces qui tombent dans la poche.
+func coins(n: int = 3) -> void:
+	for i in n:
+		_play(randf_range(0.9, 1.25), _coin, -12)
+		await get_tree().create_timer(0.06).timeout
+
+## On frappe à la porte (Vautrin).
+func knock() -> void:
+	_play(0.8, _knock, -2)
+	await get_tree().create_timer(0.14).timeout
+	_play(0.75, _knock, -2)
 
 ## Joue la note n de la gamme : chaque déclenchement du vernissage monte d'un cran.
 func note(n: int) -> void:

@@ -63,18 +63,18 @@ func _title() -> void:
 	var t := UI.text("La Salle\ndes ventes", 150, UI.CREAM, "display")
 	t.add_theme_constant_override("line_spacing", -40)
 	put(t, Vector2(120, 290))
-	var pitch := UI.wrap(UI.text("Repère les faux, arrache les chefs-d'œuvre aux enchères, accroche-les pour faire exploser la recette du vernissage. Et paie Vautrin dimanche.", 28, UI.CREAM), 820)
+	var pitch := UI.wrap(UI.text("L'oncle t'a laissé un grenier plein de toiles encrassées, et une dette chez Vautrin. Nettoie-les, trouve les chefs-d'œuvre, accroche-les ou vends-les au marteau.", 28, UI.CREAM), 820)
 	put(pitch, Vector2(130, 640))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	put(row, Vector2(130, 820))
 	var go := UI.pill("Nouvelle partie", "primary", 26)
-	go.pressed.connect(func(): main.start_new_run())
+	go.pressed.connect(func(): main.start_atelier())
 	row.add_child(go)
-	if Game.has_save():
+	if Game.has_atelier_save():
 		var cont := UI.pill("Continuer", "quiet", 24)
 		cont.pressed.connect(func():
-			if not main.continue_run():
+			if not main.continue_atelier():
 				cont.disabled = true)
 		row.add_child(cont)
 	go.grab_focus.call_deferred()

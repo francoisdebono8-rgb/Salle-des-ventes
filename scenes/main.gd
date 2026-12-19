@@ -12,6 +12,8 @@ const VIEWS := {
 	"dimanche": preload("res://scenes/phases/sunday_view.gd"),
 	"cafe": preload("res://scenes/phases/cafe_view.gd"),
 	"fin": preload("res://scenes/phases/end_view.gd"),
+	"atelier": preload("res://scenes/phases/atelier_view.gd"),
+	"encheres": preload("res://scenes/phases/encheres_view.gd"),
 }
 
 ## Les lieux, de gauche à droite dans l'ordre de la semaine. Le décor peint est optionnel :
@@ -24,6 +26,8 @@ const PLACES := {
 	"dimanche": {"art": "res://assets/art/places/bureau_vautrin.jpg", "name": "Chez Vautrin", "sub": "Dimanche, l'heure de la traite"},
 	"cafe": {"art": "res://assets/art/places/cafe.jpg", "name": "Le Café des Arts", "sub": "Saint-Germain-des-Prés"},
 	"fin": {"art": "", "name": "", "sub": ""},
+	"atelier": {"art": "", "name": "Le grenier", "sub": "Rue de Seine, sous les toits"},
+	"encheres": {"art": "", "name": "Hôtel Drouot", "sub": "Salle 7 : c'est toi qui tiens le marteau"},
 }
 const DEFAULT_ART := "res://assets/art/bg_salle.jpg"
 const TRAVEL := 0.85
@@ -88,7 +92,7 @@ func open(name: String, transition := true) -> void:
 	view = VIEWS[name].new()
 	view.main = self
 	slide.add_child(view)
-	hud.visible = name != "title" and name != "fin"
+	hud.visible = not name in ["title", "fin", "atelier", "encheres"]
 	if name != "dimanche":
 		hud.note.clear_stamp()
 	if hud.visible:
@@ -209,6 +213,17 @@ func _curtain(close: bool) -> void:
 func start_new_run(run_seed: int = -1) -> void:
 	Game.new_run(run_seed)
 	advance()
+
+## La boucle de l'atelier (le grenier, puis la vente du samedi).
+func start_atelier(run_seed: int = -1) -> void:
+	Game.new_atelier(run_seed)
+	open("atelier")
+
+func continue_atelier() -> bool:
+	if Game.load_atelier():
+		open("atelier")
+		return true
+	return false
 
 func continue_run() -> bool:
 	if Game.load_save():

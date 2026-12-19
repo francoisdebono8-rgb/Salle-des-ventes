@@ -36,6 +36,8 @@ var _cam_base := Vector3(0.35, 1.55, 12.2)
 var _cam_target := Vector3(0.9, 2.05, 1.6)
 var _mouse := Vector2.ZERO
 var reduce_motion := false
+## Vue depuis l'estrade : c'est le joueur qui tient le marteau (vente du samedi de l'atelier).
+var rostrum := false
 var zoomed := false
 var _zoom := 0.0
 var _canvas_h := 1.55
@@ -62,6 +64,8 @@ func _ready() -> void:
 	_easel()
 	_audience()
 	_lights()
+	if rostrum:
+		_rostrum_view()
 	camera = Camera3D.new()
 	camera.fov = 48
 	camera.position = _cam_base
@@ -297,6 +301,7 @@ func _audience() -> void:
 					f.coat = r.coat
 					f.hat_color = r.hat_color
 					f.paddle_number = r.number
+					f.face = rostrum
 					f.position = Vector3(r.x, 0, z)
 					world.add_child(f.build())
 					rivals[rid] = f
@@ -307,6 +312,7 @@ func _audience() -> void:
 					f.hat_color = hat_cols[rng.randi() % hat_cols.size()]
 					f.breath_speed = rng.randf_range(0.7, 1.3)
 					f.paddle_number = 0
+					f.face = rostrum
 					f.position = Vector3(x + rng.randf_range(-0.06, 0.06), 0, z + rng.randf_range(-0.05, 0.05))
 					f.rotation.y = rng.randf_range(-0.12, 0.12)
 					world.add_child(f.build())
@@ -492,6 +498,43 @@ func _dust(center: Vector3, extents: Vector3) -> void:
 	p.color_ramp = g
 	world.add_child(p)
 
+## Depuis l'estrade : on voit toute la salle de face, le pupitre au premier plan,
+## et le fond de la salle (portes, galerie) au loin.
+func _rostrum_view() -> void:
+	_cam_base = Vector3(0.1, 3.7, 1.0)
+	_cam_target = Vector3(0.0, 0.7, 11.5)
+	auctioneer.visible = false
+	price_label.visible = false
+	if lot_label: lot_label.visible = false
+	var velvet := Mat3D.velvet_wall()
+	Mat3D.box(world, Vector3(16, 7.5, 0.2), Vector3(0, 3.75, 19.6), velvet)
+	Mat3D.box(world, Vector3(16, 1.2, 0.12), Vector3(0, 0.6, 19.45), Mat3D.wood())
+	for x in [-4.5, 4.5]:
+		# Les doubles portes du fond, entrouvertes sur le couloir éclairé.
+		Mat3D.box(world, Vector3(2.0, 3.4, 0.1), Vector3(x, 1.7, 19.42), Mat3D.emissive(Color("ffdca8"), 0.9))
+		Mat3D.box(world, Vector3(0.9, 3.3, 0.08), Vector3(x - 0.55, 1.65, 19.3), Mat3D.dark_wood())
+		Mat3D.box(world, Vector3(0.9, 3.3, 0.08), Vector3(x + 0.62, 1.65, 19.1), Mat3D.dark_wood())
+		Mat3D.box(world, Vector3(2.3, 0.18, 0.2), Vector3(x, 3.5, 19.35), Mat3D.dark_gold())
+	# La galerie du public debout, au fond.
+	Mat3D.box(world, Vector3(16, 0.25, 1.6), Vector3(0, 4.1, 18.8), Mat3D.dark_wood())
+	Mat3D.box(world, Vector3(16, 0.08, 0.08), Vector3(0, 4.85, 18.0), Mat3D.gold())
+	for x in range(-7, 8):
+		Mat3D.box(world, Vector3(0.05, 0.7, 0.05), Vector3(x, 4.5, 18.0), Mat3D.gold())
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0, 4.5, 6.0)
+	fill.light_color = Color("ffd6a0")
+	fill.light_energy = 1.4
+	fill.omni_range = 12.0
+	world.add_child(fill)
+	var face_light := SpotLight3D.new()
+	face_light.position = Vector3(0, 6.0, 2.5)
+	face_light.light_color = Color("ffe6c0")
+	face_light.light_energy = 2.2
+	face_light.spot_range = 16.0
+	face_light.spot_angle = 50.0
+	world.add_child(face_light)
+	face_light.look_at(Vector3(0, 1.0, 8.4))
+
 # --- Commandes -------------------------------------------------------------------------
 
 ## Pose la toile mise en vente sur le chevalet (le cadre s'adapte à son format).
@@ -585,6 +628,9 @@ func _zoom_pose() -> Array:
 	return [c + n * d, c]
 
 func _input(e: InputEvent) -> void:
+	if rostrum and e is InputEventMouseMotion:
+		_mouse = (e.position / Vector2(get_viewport().get_visible_rect().size)) * 2.0 - Vector2.ONE
+	if rostrum: return
 	if e is InputEventMouseButton and e.pressed:
 		var pos: Vector2 = e.position * Vector2(1920, 1080) / get_viewport().get_visible_rect().size
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and not zoomed:
@@ -603,7 +649,7 @@ func _process(dt: float) -> void:
 	var calm := 0.3 if reduce_motion else 1.0
 	# Caméra : on est assis, on respire, on suit un peu la souris (profondeur).
 	var sway := Vector3(sin(_t * 0.31) * 0.05, sin(_t * 0.47) * 0.03, 0) * calm
-	var par := Vector3(_mouse.x * 0.35, -_mouse.y * 0.15, 0) * calm
+	var par := Vector3(_mouse.x * (-0.35 if rostrum else 0.35), -_mouse.y * 0.15, 0) * calm
 	_zoom = move_toward(_zoom, 1.0 if zoomed else 0.0, dt * (3.0 if reduce_motion else 1.6))
 	var k := ease(_zoom, -2.4)
 	var pose := _zoom_pose()
