@@ -44,13 +44,6 @@ func _ready() -> void:
 	stage.mouse_filter = Control.MOUSE_FILTER_PASS
 	stage.clip_contents = true
 	add_child(stage)
-	shade = ColorRect.new()
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/shade.gdshader")
-	shade.material = m
-	add_child(shade)
 	hud = Hud.new()
 	add_child(hud)
 	overlay = Control.new()
@@ -100,6 +93,8 @@ func open(name: String, transition := true) -> void:
 		hud.note.clear_stamp()
 	if hud.visible:
 		hud.refresh(Game.state, false)
+	# Le voile sombre ne couvre que le décor du lieu : boutons et textes restent nets.
+	shade = slide.get_node("Shade")
 	var l: Array = view.light()
 	var mat: ShaderMaterial = shade.material
 	mat.set_shader_parameter("center", l[0])
@@ -130,6 +125,14 @@ func _make_slide(name: String) -> Control:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(bg)
+	var sh := ColorRect.new()
+	sh.name = "Shade"
+	sh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/shade.gdshader")
+	sh.material = m
+	c.add_child(sh)
 	return c
 
 var _travel_tween: Tween

@@ -28,7 +28,8 @@ const F_BODY := preload("res://assets/fonts/body.tres")
 static func text(t: String, size: int = 22, color: Color = CREAM, kind := "body", shadow := true) -> Label:
 	var l := Label.new()
 	l.text = t
-	l.add_theme_font_size_override("font_size", size)
+	# Lisible sur Steam Deck et sur un portable : jamais moins de 21 px.
+	l.add_theme_font_size_override("font_size", maxi(size, 21))
 	l.add_theme_color_override("font_color", color)
 	match kind:
 		"display": l.add_theme_font_override("font", F_DISPLAY)
