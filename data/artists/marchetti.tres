@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_ke0a2"]
+
+[resource]
+script = ExtResource("1_ke0a2")
+id = &"marchetti"
+display_name = "Lia Marchetti"
+movement = &"cubisme"
+era = "1910-1925"
+base_rating = 5000
+palette = Array[StringName]([&"ocre", &"noir"])
+subjects = Array[StringName]([&"nature_morte", &"portrait"])
+style_prompt = "cubisme painting, 1910-1925, oil on canvas, museum lighting"

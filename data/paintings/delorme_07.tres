@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/delorme.tres" id="1_fn7yd"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_i0nte"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_xanpp"]
+
+[sub_resource type="Resource" id="Resource_pcx34"]
+script = ExtResource("2_i0nte")
+label = "Même sujet à côté : ×1,5"
+op = 1
+amount = 1.5
+when = 1
+tag = &"subject"
+
+[resource]
+script = ExtResource("3_xanpp")
+id = &"delorme_07"
+title = "Bord de Seine"
+artist = ExtResource("1_fn7yd")
+year = 1929
+subject = &"paysage"
+color = &"bleu"
+base_value = 5400
+effects = Array[ExtResource("2_i0nte")]([SubResource("Resource_pcx34")])

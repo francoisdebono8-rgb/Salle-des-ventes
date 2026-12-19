@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/marchetti.tres" id="1_h72hf"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_7tpxw"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_vc8gs"]
+
+[sub_resource type="Resource" id="Resource_un7p5"]
+script = ExtResource("2_7tpxw")
+label = "2 toiles cubisme ou plus : +2 Multi"
+op = 2
+amount = 2.0
+when = 2
+tag = &"cubisme"
+
+[resource]
+script = ExtResource("3_vc8gs")
+id = &"marchetti_16"
+title = "La femme au chapeau vert"
+artist = ExtResource("1_h72hf")
+year = 1892
+subject = &"portrait"
+color = &"noir"
+base_value = 4500
+effects = Array[ExtResource("2_7tpxw")]([SubResource("Resource_un7p5")])

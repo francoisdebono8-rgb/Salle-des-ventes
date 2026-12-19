@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/kessler.tres" id="1_emd2b"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_eqdno"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_u75um"]
+
+[sub_resource type="Resource" id="Resource_o4ijc"]
+script = ExtResource("2_eqdno")
+label = "2 toiles expressionnisme ou plus : +2 Multi"
+op = 2
+amount = 2.0
+when = 2
+tag = &"expressionnisme"
+
+[resource]
+script = ExtResource("3_u75um")
+id = &"kessler_10"
+title = "Portrait de Lucie"
+artist = ExtResource("1_emd2b")
+year = 1900
+subject = &"portrait"
+color = &"rouge"
+base_value = 3150
+effects = Array[ExtResource("2_eqdno")]([SubResource("Resource_o4ijc")])

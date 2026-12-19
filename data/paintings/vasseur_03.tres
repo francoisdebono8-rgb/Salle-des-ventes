@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/vasseur.tres" id="1_1j1m1"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_0rxc8"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_7e8gq"]
+
+[sub_resource type="Resource" id="Resource_vceuj"]
+script = ExtResource("2_0rxc8")
+label = "Relance la toile de gauche"
+op = 3
+
+[resource]
+script = ExtResource("3_7e8gq")
+id = &"vasseur_03"
+title = "Baigneuse"
+artist = ExtResource("1_1j1m1")
+year = 1901
+subject = &"nu"
+color = &"rouge"
+size = &"petit"
+base_value = 2400
+effects = Array[ExtResource("2_0rxc8")]([SubResource("Resource_vceuj")])

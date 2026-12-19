@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/rival_data.gd" id="1_qlypq"]
+
+[resource]
+script = ExtResource("1_qlypq")
+id = &"baronne"
+display_name = "La Baronne d'Aubrac"
+style = 2
+budget = 20000
+max_ratio = 0.6
+favourite_tags = Array[StringName]([&"portrait", &"symbolisme"])
+eye = 0.3

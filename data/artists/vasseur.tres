@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_io8ta"]
+
+[resource]
+script = ExtResource("1_io8ta")
+id = &"vasseur"
+display_name = "Mireille Vasseur"
+movement = &"fauvisme"
+era = "1905-1920"
+base_rating = 4000
+palette = Array[StringName]([&"rouge", &"vert"])
+subjects = Array[StringName]([&"paysage", &"nu"])
+style_prompt = "fauvisme painting, 1905-1920, oil on canvas, museum lighting"

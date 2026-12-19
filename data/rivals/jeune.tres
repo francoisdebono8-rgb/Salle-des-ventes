@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/rival_data.gd" id="1_0brrs"]
+
+[resource]
+script = ExtResource("1_0brrs")
+id = &"jeune"
+display_name = "Le jeune Ferrand"
+style = 1
+budget = 8000
+max_ratio = 0.65
+favourite_tags = Array[StringName]([&"cubisme", &"expressionnisme"])
+eye = 0.2

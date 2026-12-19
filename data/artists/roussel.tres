@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArtistData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artist_data.gd" id="1_kvdcw"]
+
+[resource]
+script = ExtResource("1_kvdcw")
+id = &"roussel"
+display_name = "Henri Roussel"
+movement = &"naif"
+era = "1890-1910"
+base_rating = 2500
+palette = Array[StringName]([&"vert", &"bleu"])
+subjects = Array[StringName]([&"scene", &"paysage"])
+style_prompt = "naif painting, 1890-1910, oil on canvas, museum lighting"

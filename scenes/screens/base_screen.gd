@@ -1,0 +1,46 @@
+class_name BaseScreen
+extends Control
+## Le centre d'un jour. Le gabarit (colonne gauche, barre haute, 2 boutons bas) est
+## commun et géré par main.gd ; chaque jour ne fournit que son centre et ses 2 boutons.
+
+signal request(action: Dictionary)
+signal buttons_changed
+
+## Vrai une fois la transition d'entrée terminée (les comptes à rebours attendent).
+var active := false
+
+func build() -> void:
+	pass
+
+## Texte du bouton bleu (avancer). Vide = bouton caché.
+func primary_text() -> String:
+	return ""
+
+## Texte du bouton rouge (refuser / relancer). Vide = bouton caché.
+func secondary_text() -> String:
+	return ""
+
+func primary_enabled() -> bool:
+	return true
+
+func on_primary() -> void:
+	pass
+
+func on_secondary() -> void:
+	pass
+
+## Rejoue les événements renvoyés par le cerveau. Par défaut : reconstruit l'écran.
+func play(_events: Array[Dictionary]) -> void:
+	refresh()
+
+func refresh() -> void:
+	for c in get_children():
+		c.queue_free()
+	build()
+	buttons_changed.emit()
+
+func speed() -> float:
+	return Game.speed
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds / speed()).timeout

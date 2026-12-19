@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ForgeryProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/forgery_profile.gd" id="1_3y0y0"]
+
+[resource]
+script = ExtResource("1_3y0y0")
+id = &"copiste"
+display_name = "Le copiste du Louvre"
+quality = 3
+max_defects = 2

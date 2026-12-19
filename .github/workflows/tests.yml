@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      GODOT: 4.5.1-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Godot
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v${GODOT}_linux.x86_64 /usr/local/bin/godot
+      - name: Importer le projet
+        run: godot --headless --path . --import || true
+      - name: Tests unitaires
+        run: godot --headless --path . -s tests/run_tests.gd
+      - name: Simulation d'équilibrage (1 000 parties)
+        run: godot --headless --path . -s tests/sim/simulate.gd -- 1000
+      - name: Parcours d'une semaine
+        run: timeout 120 godot --headless --path . -s tests/e2e/smoke.gd

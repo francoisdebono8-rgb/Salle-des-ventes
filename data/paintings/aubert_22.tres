@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/aubert.tres" id="1_mkdcg"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_x3wt1"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_1pyg6"]
+
+[sub_resource type="Resource" id="Resource_icabm"]
+script = ExtResource("2_x3wt1")
+label = "2 toiles symbolisme ou plus : +2 Multi"
+op = 2
+amount = 2.0
+when = 2
+tag = &"symbolisme"
+
+[resource]
+script = ExtResource("3_1pyg6")
+id = &"aubert_22"
+title = "Portrait de Lucie"
+artist = ExtResource("1_mkdcg")
+year = 1884
+subject = &"portrait"
+color = &"noir"
+base_value = 2700
+effects = Array[ExtResource("2_x3wt1")]([SubResource("Resource_icabm")])

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/kessler.tres" id="1_so532"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_sjw02"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_gb4g1"]
+
+[sub_resource type="Resource" id="Resource_5wn34"]
+script = ExtResource("2_sjw02")
+label = "Même mouvement à côté : +1 Multi"
+op = 2
+amount = 1.0
+when = 1
+tag = &"movement"
+
+[resource]
+script = ExtResource("3_gb4g1")
+id = &"kessler_12"
+title = "Bal du dimanche"
+artist = ExtResource("1_so532")
+year = 1914
+subject = &"scene"
+color = &"rouge"
+size = &"petit"
+base_value = 2100
+effects = Array[ExtResource("2_sjw02")]([SubResource("Resource_5wn34")])

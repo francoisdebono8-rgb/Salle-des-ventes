@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/marchetti.tres" id="1_grh2p"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_38mg4"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_wf6fa"]
+
+[sub_resource type="Resource" id="Resource_4lajq"]
+script = ExtResource("2_38mg4")
+label = "En vitrine (à gauche) : +1 500 F"
+amount = 1500.0
+when = 3
+
+[resource]
+script = ExtResource("3_wf6fa")
+id = &"marchetti_14"
+title = "Guitare et journal"
+artist = ExtResource("1_grh2p")
+year = 1928
+subject = &"nature_morte"
+color = &"noir"
+size = &"grand"
+base_value = 6500
+effects = Array[ExtResource("2_38mg4")]([SubResource("Resource_4lajq")])

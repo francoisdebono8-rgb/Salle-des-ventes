@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/marchetti.tres" id="1_3feyj"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_8v81x"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_mn38g"]
+
+[sub_resource type="Resource" id="Resource_vuep2"]
+script = ExtResource("2_8v81x")
+label = "Même sujet à côté : ×1,5"
+op = 1
+amount = 1.5
+when = 1
+tag = &"subject"
+
+[resource]
+script = ExtResource("3_mn38g")
+id = &"marchetti_13"
+title = "La table du café"
+artist = ExtResource("1_3feyj")
+year = 1921
+subject = &"nature_morte"
+color = &"ocre"
+base_value = 4500
+effects = Array[ExtResource("2_8v81x")]([SubResource("Resource_vuep2")])

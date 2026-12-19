@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/roussel.tres" id="1_01n75"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_v0de4"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_b2l32"]
+
+[sub_resource type="Resource" id="Resource_qn5je"]
+script = ExtResource("2_v0de4")
+label = "En vitrine (à gauche) : +1 500 F"
+amount = 1500.0
+when = 3
+
+[resource]
+script = ExtResource("3_b2l32")
+id = &"roussel_20"
+title = "Oliviers à midi"
+artist = ExtResource("1_01n75")
+year = 1920
+subject = &"paysage"
+color = &"bleu"
+size = &"grand"
+base_value = 3250
+effects = Array[ExtResource("2_v0de4")]([SubResource("Resource_qn5je")])

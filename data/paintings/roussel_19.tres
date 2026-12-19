@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PaintingData" load_steps=5 format=3]
+
+[ext_resource type="Resource" path="res://data/artists/roussel.tres" id="1_t33pq"]
+[ext_resource type="Script" path="res://data/gallery_effect.gd" id="2_0pvbd"]
+[ext_resource type="Script" path="res://data/painting_data.gd" id="3_575ws"]
+
+[sub_resource type="Resource" id="Resource_xk3hu"]
+script = ExtResource("2_0pvbd")
+label = "Même sujet à côté : ×1,5"
+op = 1
+amount = 1.5
+when = 1
+tag = &"subject"
+
+[resource]
+script = ExtResource("3_575ws")
+id = &"roussel_19"
+title = "Bord de Seine"
+artist = ExtResource("1_t33pq")
+year = 1913
+subject = &"paysage"
+color = &"vert"
+base_value = 2250
+effects = Array[ExtResource("2_0pvbd")]([SubResource("Resource_xk3hu")])

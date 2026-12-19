@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ForgeryProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/forgery_profile.gd" id="1_cnu6b"]
+
+[resource]
+script = ExtResource("1_cnu6b")
+id = &"corbeau"
+display_name = "Le Corbeau"
+quality = 5
+max_defects = 1
+defect_pool = Array[StringName]([&"dessin_dessous", &"pigment"])

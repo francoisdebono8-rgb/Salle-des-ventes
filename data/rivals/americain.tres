@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/rival_data.gd" id="1_lbpf1"]
+
+[resource]
+script = ExtResource("1_lbpf1")
+id = &"americain"
+display_name = "Mr. Whitcomb"
+style = 1
+budget = 30000
+max_ratio = 0.55
+favourite_tags = Array[StringName]([&"fauvisme", &"impressionnisme"])
+eye = 0.2
