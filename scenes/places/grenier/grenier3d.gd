@@ -44,6 +44,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	reduce_motion = Juice.setting("reduce_motion", false)
+	var pm := ShaderMaterial.new()
+	pm.shader = preload("res://shaders/painted.gdshader")
+	material = pm
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
 	viewport.msaa_3d = Viewport.MSAA_4X

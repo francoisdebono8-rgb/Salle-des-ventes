@@ -16,6 +16,9 @@ static func color(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
+	# Rendu peint : les ombres tombent en aplats nets, les reflets en taches.
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
 	_cache[key] = m
 	return m
 
