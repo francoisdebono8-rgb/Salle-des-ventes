@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="La Salle des ventes"
 config/description="Paris, 1958. Enchères, faux tableaux et un usurier qui n'attend pas."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/night/night_main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [autoload]
