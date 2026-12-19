@@ -8,7 +8,7 @@ var db: ContentDB
 var bal: Balance
 var rules: Rules
 var state: RunState
-## Vitesse des animations : 1, 2 ou 4 (réglage de la colonne de gauche).
+## Vitesse des animations : 1, 2 ou 4 (accélérer le vernissage).
 var speed: float = 1.0
 
 func _ready() -> void:
@@ -45,7 +45,7 @@ func load_save() -> bool:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
-	state = RunState.from_dict(data, db)
+	state = RunState.from_dict(data)
 	Events.state_loaded.emit()
 	return true
 

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"duval"
+display_name = "Mme Duval"
+role = "experte en lumières"
+text = "Ta lampe UV et ta loupe sont deux fois plus larges."
+price = 900
+kind = &"lampe_large"
+param = &""
+amount = 1.0
+color = Color(0.165, 0.353, 0.290, 1)

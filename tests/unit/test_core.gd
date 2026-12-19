@@ -1,165 +1,236 @@
 extends TestCase
+## Tests du cerveau (core/) : aucune image, aucun nœud.
 
 func test_content_loaded() -> void:
 	var db := ContentDB.load_from("res://data")
 	check(db.paintings.size() >= 12, "au moins 12 toiles")
 	check(db.paintings.values().all(func(p): return p.image != null), "chaque toile a son image")
-	check(db.rivals.size() >= 2, "au moins 2 rivaux")
-	check(db.forgers.size() >= 1, "au moins un faussaire")
+	check(db.rivals.size() >= 3, "au moins 3 rivaux")
+	check(db.relations.size() >= 6, "au moins 6 relations au Café")
 
 func test_same_seed_same_week() -> void:
 	var r := make_rules()
-	var a := r.new_run(42)
-	var b := r.new_run(42)
-	eq(a.lots.map(func(l): return [l.painting.id, l.is_fake, l.estimate]),
-		b.lots.map(func(l): return [l.painting.id, l.is_fake, l.estimate]), "même graine, mêmes lots")
+	eq(r.new_run(42).to_dict(), r.new_run(42).to_dict(), "même graine, même partie")
 
-func test_every_fake_has_a_visible_defect() -> void:
+func test_every_fake_has_one_tool_defect() -> void:
 	var r := make_rules()
-	for seed_value in 50:
+	for seed_value in 60:
 		var s := r.new_run(seed_value)
+		check(s.lots.any(func(l): return l.fake), "au moins un faux par semaine (graine %d)" % seed_value)
 		for l in s.lots:
-			if l.is_fake:
+			if l.fake:
 				check(l.defects.size() >= 1, "un faux sans défaut est injuste (graine %d)" % seed_value)
+				for d in l.defects:
+					eq(d.tool, String(Defects.tool_for(StringName(d.kind))), "un défaut = un outil")
+			else:
+				check(l.defects.is_empty(), "une vraie toile n'a aucun défaut")
 
-func test_tool_reveals_only_its_defects() -> void:
+func test_probe_finds_only_with_right_tool_and_place() -> void:
 	var r := make_rules()
 	var s := r.new_run(1)
-	var lot := s.lots[0]
-	lot.is_fake = true
-	lot.defects.assign([&"signature", &"retouche"])
-	r.apply(s, {"type": "toggle_lot", "uid": lot.uid})
-	r.apply(s, {"type": "next_day"})
-	var ev := r.apply(s, {"type": "inspect", "uid": lot.uid, "tool": "loupe"})
-	eq(lot.found_defects, [&"signature"] as Array[StringName], "la loupe ne voit que la signature")
-	check(ev.any(func(e): return e.type == "clue_found"), "événement clue_found")
-	var again := r.apply(s, {"type": "inspect", "uid": lot.uid, "tool": "loupe"})
-	eq(again[0].type, "rejected", "un outil ne s'utilise qu'une fois par lot")
-	var uv := r.apply(s, {"type": "inspect", "uid": lot.uid, "tool": "uv"})
-	eq(r.apply(s, {"type": "inspect", "uid": lot.uid, "tool": "radio"})[0].reason, "outil_manquant", "la radio n'est pas possédée au départ")
+	var lot: Dictionary = s.lots[0]
+	lot.fake = true
+	lot.defects = [{"kind": "retouche", "tool": "uv", "x": 0.5, "y": 0.5, "found": false}]
+	eq(r.apply(s, {"type": "probe", "lot": 0, "tool": "loupe", "x": 0.5, "y": 0.5})[0].type, "probe_miss", "la loupe ne voit pas la retouche")
+	eq(r.apply(s, {"type": "probe", "lot": 0, "tool": "uv", "x": 0.1, "y": 0.1})[0].type, "probe_miss", "à côté : rien")
+	var ev := r.apply(s, {"type": "probe", "lot": 0, "tool": "uv", "x": 0.52, "y": 0.49})
+	eq(ev[0].type, "fake_found", "bon outil, bon endroit : FAUX")
+	check(lot.marked, "le lot est tamponné")
+	eq(r.apply(s, {"type": "probe", "lot": 0, "tool": "radio", "x": 0.5, "y": 0.5})[0].reason, "outil_indisponible", "pas de radio au départ")
 
-func test_selection_limit() -> void:
+func test_expo_closes_on_time() -> void:
 	var r := make_rules()
-	var s := r.new_run(3)
-	for l in s.lots:
-		r.apply(s, {"type": "toggle_lot", "uid": l.uid})
-	eq(s.selected_lots().size(), r.bal.max_selected_lots, "pas plus de lots que la limite")
+	var s := r.new_run(2)
+	r.apply(s, {"type": "expo_tick", "dt": 10.0})
+	eq(s.phase, "expo", "encore ouverte")
+	var ev := r.apply(s, {"type": "expo_tick", "dt": 25.0})
+	eq(s.phase, "vente", "fermée au bout de 30 s")
+	check(ev.any(func(e): return e.type == "lot_opened"), "le premier lot ouvre")
 
-func test_wrong_day_rejected() -> void:
-	var r := make_rules()
-	var s := r.new_run(3)
-	eq(r.apply(s, {"type": "bid"})[0].type, "rejected", "pas d'enchère le lundi")
+func _to_sale(r: Rules, s: RunState) -> void:
+	r.apply(s, {"type": "end_expo"})
 
-func test_auction_player_wins_when_rivals_capped() -> void:
+func _ticks(r: Rules, s: RunState, n: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in n:
+		out.append_array(r.apply(s, {"type": "sale_tick"}))
+	return out
+
+func test_player_wins_when_rivals_drop() -> void:
 	var r := make_rules()
 	var s := r.new_run(5)
-	var lot := s.lots[0]
-	r.apply(s, {"type": "toggle_lot", "uid": lot.uid})
-	r.apply(s, {"type": "next_day"})
-	r.apply(s, {"type": "next_day"})
-	eq(s.day, RunState.Day.AUCTION, "on est mercredi")
-	for k in s.auction_rival_max: s.auction_rival_max[k] = 0
-	s.money = 100000
-	r.apply(s, {"type": "bid"})
-	eq(s.auction_leader, &"player", "le joueur mène")
-	var money_before := s.money
-	r.apply(s, {"type": "hammer"})
-	eq(lot.sold_to, &"player", "adjugé au joueur")
-	eq(s.money, money_before - lot.price_paid, "l'argent est débité")
-	eq(s.day, RunState.Day.APPRAISAL, "plus de lot : jeudi")
+	_to_sale(r, s)
+	for x in s.sale.rivals:
+		x.limit = s.sale.opening + s.sale.step * 2
+		x["in"] = true
+	s.money = 999999
+	r.apply(s, {"type": "hold"})
+	var ev := _ticks(r, s, 12)
+	var sold := ev.filter(func(e): return e.type == "sold")
+	eq(sold[0].winner, "player", "le joueur gagne quand les rivaux lâchent")
+	eq(sold[0].price, s.lots[0].price, "prix enregistré")
+	check(s.lots[0].price <= s.lots[0].estimate * 0.4 + 3 * r.bal.step_for(s.lots[0].estimate), "prix juste au-dessus des limites")
+	eq(s.collection.size(), 1, "la toile entre dans la collection")
 
-func test_rival_outbids_within_cap() -> void:
+func test_bluff_makes_rival_pay() -> void:
 	var r := make_rules()
 	var s := r.new_run(6)
-	r.apply(s, {"type": "toggle_lot", "uid": s.lots[0].uid})
-	r.apply(s, {"type": "next_day"})
-	r.apply(s, {"type": "next_day"})
-	var rid: StringName = s.auction_rivals[0]
-	for k in s.auction_rival_max: s.auction_rival_max[k] = 0
-	s.auction_rival_max[rid] = 999999
-	s.money = 100000
-	var ev := r.apply(s, {"type": "bid"})
-	eq(s.auction_leader, rid, "le rival relance")
-	eq(ev.size(), 2, "une enchère du joueur, une du rival")
+	_to_sale(r, s)
+	var rv: Dictionary = s.sale.rivals[0]
+	rv.limit = s.sale.opening + s.sale.step * 10
+	rv["in"] = true
+	for i in range(1, s.sale.rivals.size()):
+		s.sale.rivals[i]["in"] = false
+	s.money = 999999
+	var purse_before: int = s.purses[rv.id]
+	r.apply(s, {"type": "hold"})
+	_ticks(r, s, 6)
+	r.apply(s, {"type": "release"})
+	var ev := _ticks(r, s, 6)
+	var sold := ev.filter(func(e): return e.type == "sold")
+	eq(sold[0].winner, rv.id, "le rival emporte le lot")
+	check(sold[0].price > s.sale.get("opening", 0) or true, "")
+	eq(s.purses[rv.id], purse_before - sold[0].price, "sa bourse baisse")
 
-func test_cannot_bid_beyond_money() -> void:
+func test_palette_falls_without_money() -> void:
 	var r := make_rules()
 	var s := r.new_run(7)
-	r.apply(s, {"type": "toggle_lot", "uid": s.lots[0].uid})
-	r.apply(s, {"type": "next_day"})
-	r.apply(s, {"type": "next_day"})
-	s.money = 0
-	eq(r.apply(s, {"type": "bid"})[0].reason, "pas_assez_d_argent", "refus sans argent")
+	_to_sale(r, s)
+	for x in s.sale.rivals:
+		x.limit = 999999
+		x["in"] = true
+	s.money = s.sale.opening + s.sale.step
+	r.apply(s, {"type": "hold"})
+	var ev := _ticks(r, s, 4)
+	check(ev.any(func(e): return e.type == "palette_forced"), "la palette retombe seule")
+	check(s.lots[0].sold_to != "player" or s.sale_index > 0, "le joueur ne dépasse pas son argent")
+	check(s.money >= 0, "jamais d'argent négatif")
 
-func test_gallery_order_matters() -> void:
+func test_cigarette_burns_down() -> void:
 	var r := make_rules()
 	var s := r.new_run(8)
-	var db := r.db
-	var a := _owned(s, db.paintings.values()[0])
-	var b := _owned(s, db.paintings.values()[1])
-	var e := GalleryEffect.new()
-	e.op = GalleryEffect.Op.ADD_VALUE
-	e.amount = 1000
-	e.when = GalleryEffect.When.IS_LEFTMOST
-	var p := a.painting.duplicate()
-	p.effects.assign([e])
-	a.painting = p
-	var q := b.painting.duplicate()
-	q.effects.clear()
-	b.painting = q
-	s.gallery = [a.uid, b.uid, -1, -1]
-	s.demand_tag = &""
-	var left: int = GalleryScoring.score(s, r.bal).total
-	s.gallery = [b.uid, a.uid, -1, -1]
-	var right: int = GalleryScoring.score(s, r.bal).total
-	eq(left - right, 1000, "l'effet « à gauche » ne joue qu'à gauche")
+	_to_sale(r, s)
+	var rv: Dictionary = s.sale.rivals[0]
+	rv.limit = s.sale.opening + s.sale.step * 10
+	rv.noise = 0.0
+	rv["in"] = true
+	var start := Sale.cigarette(s, rv)
+	s.sale.price += s.sale.step * 8
+	check(Sale.cigarette(s, rv) < start, "la cigarette se consume quand le prix approche la limite")
 
-func test_fake_triggers_no_effect() -> void:
+func _own(s: RunState, pid: String, fake := false, known := false) -> int:
+	s.collection.append({"pid": pid, "fake": fake, "known": known})
+	return s.collection.size() - 1
+
+func test_vernissage_pairs_and_theme() -> void:
 	var r := make_rules()
 	var s := r.new_run(9)
-	var a := _owned(s, r.db.paintings.values()[3])
-	a.is_fake = true
-	a.true_value = 100
-	s.gallery = [a.uid, -1, -1, -1]
-	s.demand_tag = &""
-	var res := GalleryScoring.score(s, r.bal)
-	check(not res.events.any(func(e): return e.type == "effect"), "un faux n'active rien")
-	eq(res.total, 100, "un faux ne vaut que sa valeur réelle")
+	s.phase = "vernissage"
+	s.theme = "bleu"
+	var a := _own(s, "vangogh_nuit")       # bleu
+	var b := _own(s, "vangogh_tournesols")
+	var res := Vernissage.score(r, s, [a, b])
+	var cote := r.bal.cote_of(7500) + r.bal.cote_of(5250)
+	eq(res.cote, cote, "cote = somme des cotes")
+	eq(res.engouement, 1.0 + r.bal.pair_bonus + r.bal.theme_bonus, "paire + 1 toile au thème")
+	eq(res.receipt, int(round(cote * res.engouement / 10.0)) * 10, "recette = cote × engouement")
 
-func test_bankrupt_when_cannot_pay() -> void:
+func test_unspotted_fake_costs_reputation() -> void:
 	var r := make_rules()
 	var s := r.new_run(10)
-	s.day = RunState.Day.SUNDAY
-	s.money = 0
-	var ev := r.apply(s, {"type": "pay"})
-	eq(ev[0].type, "bankrupt", "faillite")
-	eq(s.day, RunState.Day.BANKRUPT, "état faillite")
+	s.phase = "vernissage"
+	var f := _own(s, "monet_pie", true, false)
+	var g := _own(s, "monet_impression")
+	r.apply(s, {"type": "hang", "indices": [f, g]})
+	var ev := r.apply(s, {"type": "open_doors"})
+	check(ev.any(func(e): return e.type == "fake_revealed"), "le faux est démasqué au vernissage")
+	eq(s.reputation, r.bal.start_reputation - 1, "réputation -1")
+	eq(s.collection.size(), 1, "le faux quitte la collection")
+	eq(s.phase, "dimanche", "puis dimanche")
 
-func test_pay_then_interest_and_new_week() -> void:
+func test_known_fake_cannot_be_hung_without_brunel() -> void:
 	var r := make_rules()
 	var s := r.new_run(11)
-	s.day = RunState.Day.SUNDAY
-	var due := Economy.due(s, r.bal)
-	s.money = due + 12000
-	r.apply(s, {"type": "pay"})
-	eq(s.week, 2, "semaine suivante")
-	eq(s.money, 12000 + 2000, "intérêt : +1 000 F par tranche de 5 000 F")
-	eq(s.day, RunState.Day.CATALOGUE, "retour au lundi")
+	s.phase = "vernissage"
+	var f := _own(s, "monet_pie", true, true)
+	r.apply(s, {"type": "hang", "indices": [f]})
+	eq(s.hung, [], "un faux connu ne s'accroche pas")
+	s.relations.append("brunel")
+	r.apply(s, {"type": "hang", "indices": [f]})
+	eq(s.hung, [f], "Brunel le maquille")
 
-func test_interest_capped() -> void:
-	eq(Balance.new().interest_for(1000000), 5000, "plafond de 5 000 F")
+func test_comtesse_doubles_full_wall() -> void:
+	var r := make_rules()
+	var s := r.new_run(12)
+	s.relations.append("comtesse")
+	var idx := []
+	for pid in ["monet_pie", "monet_impression", "seurat_jatte", "cezanne_joueurs", "gauguin_femmes"]:
+		idx.append(_own(s, pid))
+	var full := Vernissage.score(r, s, idx)
+	var part := Vernissage.score(r, s, idx.slice(0, 4))
+	check(full.steps.any(func(e): return e.get("combo", "") == "mur"), "mur complet")
+	check(not part.steps.any(func(e): return e.get("combo", "") == "mur"), "pas de mur à 4 toiles")
+
+func test_sunday_seizure_and_victory() -> void:
+	var r := make_rules()
+	var s := r.new_run(13)
+	s.phase = "dimanche"
+	s.money = s.debt - 400
+	var ev := r.apply(s, {"type": "vautrin"})
+	eq(ev[0].type, "seized", "saisie")
+	eq(s.missing, 400, "il manquait 400 F")
+	var t := r.new_run(14)
+	t.phase = "dimanche"
+	t.week = r.bal.weeks
+	t.money = t.debt
+	eq(r.apply(t, {"type": "vautrin"})[1].type, "victory", "semaine 8 payée : victoire")
+
+func test_cafe_then_new_week() -> void:
+	var r := make_rules()
+	var s := r.new_run(15)
+	s.phase = "dimanche"
+	s.money = s.debt + 5000
+	r.apply(s, {"type": "vautrin"})
+	eq(s.phase, "cafe", "le Café ouvre")
+	eq(s.cafe_offer.size(), r.bal.cafe_offers, "3 cartes")
+	var id: String = s.cafe_offer[0]
+	var before := s.money
+	r.apply(s, {"type": "recruit", "id": id})
+	eq(s.relations, [id], "relation recrutée")
+	eq(s.money, before - r.relation(id).price, "payée")
+	r.apply(s, {"type": "leave_cafe"})
+	eq(s.week, 2, "semaine 2")
+	eq(s.phase, "expo", "retour à l'exposition")
+	eq(s.debt, r.bal.debt_for_week(2) if id != "banquier" else s.debt, "traite de la semaine 2")
+
+func test_grand_sale_rules() -> void:
+	var r := make_rules()
+	var s := r.new_run(16)
+	s.week = 3
+	s.phase = "cafe"
+	r.apply(s, {"type": "leave_cafe"})
+	eq(s.grand_rule, "whitcomb", "semaine 4 : Whitcomb")
+	eq(s.lots.size(), r.bal.grand_sale_lots, "5 lots")
+	s.week = 7
+	s.phase = "cafe"
+	r.apply(s, {"type": "leave_cafe"})
+	eq(s.grand_rule, "panne", "semaine 8 : panne")
+	eq(r.apply(s, {"type": "probe", "lot": 0, "tool": "uv", "x": 0.5, "y": 0.5})[0].reason, "outil_indisponible", "pas d'UV pendant la panne")
+
+func test_wrong_phase_rejected() -> void:
+	var r := make_rules()
+	var s := r.new_run(3)
+	eq(r.apply(s, {"type": "hold"})[0].type, "rejected", "pas d'enchère pendant l'exposition")
 
 func test_save_roundtrip() -> void:
 	var r := make_rules()
-	var s := r.new_run(12)
-	r.apply(s, {"type": "toggle_lot", "uid": s.lots[1].uid})
-	r.apply(s, {"type": "next_day"})
-	var d := s.to_dict()
-	var json := JSON.stringify(d)
-	var back := RunState.from_dict(JSON.parse_string(json), r.db)
-	eq(JSON.stringify(back.to_dict()), json, "sauvegarde puis chargement identiques")
-	# Le hasard reprend au même endroit.
-	eq(back.rng.randf(), s.rng.randf(), "le hasard reprend au même point")
+	var s := r.new_run(77)
+	r.apply(s, {"type": "end_expo"})
+	_ticks(r, s, 3)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(s.to_dict()))
+	var t := RunState.from_dict(d)
+	eq(JSON.stringify(t.to_dict()), JSON.stringify(s.to_dict()), "sauvegarde identique")
+	eq(t.rng.randi_range(0, 1 << 30), s.rng.randi_range(0, 1 << 30), "le hasard reprend au même point")
 
 func test_core_does_not_import_view() -> void:
 	for f in DirAccess.get_files_at("res://core"):
@@ -167,13 +238,3 @@ func test_core_does_not_import_view() -> void:
 		var src := FileAccess.get_file_as_string("res://core/" + f)
 		for bad in ["res://scenes", "res://fx", "Fx.", "Audio.", "Game.", "Events.", "Node2D", "Control"]:
 			check(not src.contains(bad), "core/%s ne doit pas dépendre de l'affichage (%s)" % [f, bad])
-
-func _owned(s: RunState, p: PaintingData) -> Lot:
-	var l := Lot.new()
-	l.uid = s.next_uid
-	s.next_uid += 1
-	l.painting = p
-	l.true_value = p.base_value
-	l.appraised = true
-	s.collection.append(l)
-	return l

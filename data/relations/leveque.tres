@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RelationData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relation_data.gd" id="1_rel"]
+
+[resource]
+script = ExtResource("1_rel")
+id = &"leveque"
+display_name = "Lévêque"
+role = "marchand de la rue de Seine"
+text = "Chaque paire du même peintre rapporte +2 au lieu de +1."
+price = 1400
+kind = &"paires_plus"
+param = &""
+amount = 1.0
+color = Color(0.431, 0.290, 0.118, 1)
