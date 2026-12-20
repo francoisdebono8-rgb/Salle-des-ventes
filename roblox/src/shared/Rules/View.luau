@@ -4,6 +4,7 @@
 -- chefs-d'œuvre. La loupe (ou la lampe dorée) donne seulement la fourchette d'estimation.
 
 local Atelier = require("./Atelier")
+local Balance = require("./Balance")
 local Types = require("./Types")
 
 type State = Types.State
@@ -57,6 +58,7 @@ function View.easel(s: State, ctx: Context): { [string]: any }?
 	local v: { [string]: any } = {
 		lot = View.lot(s, e.lot, ctx),
 		layer = table.clone(e.layer),
+		pass = table.clone(e.pass),
 		clean = e.clean,
 		dmg = e.dmg,
 		revealed = e.revealed,
@@ -74,6 +76,21 @@ function View.easel(s: State, ctx: Context): { [string]: any }?
 	return v
 end
 
+-- Les outils à frotter : possédés ou non, et leur rayon de brosse (en cases).
+function View.hand(s: State): { { [string]: any } }
+	local out: { { [string]: any } } = {}
+	for _, t in Balance.HAND_TOOLS do
+		local item: { [string]: any } = {
+			id = t.id,
+			name = t.name,
+			owned = Atelier.canHold(s, t.id),
+			radius = Atelier.brushRadius(s, t.id),
+		}
+		table.insert(out, item)
+	end
+	return out
+end
+
 -- Tout l'état visible, envoyé à la connexion et après chaque action importante.
 function View.state(s: State, ctx: Context): { [string]: any }
 	return {
@@ -88,7 +105,7 @@ function View.state(s: State, ctx: Context): { [string]: any }
 		wallSlots = Atelier.wallSlots(s, ctx),
 		debt = table.clone(s.debt),
 		stats = table.clone(s.stats),
-		brush = Atelier.brushRadius(s),
+		hand = View.hand(s),
 		perks = if ctx.perks then table.clone(ctx.perks) else {},
 	}
 end

@@ -57,13 +57,15 @@ local function allCells(): { number }
 end
 
 -- Frotte toute la toile par paquets autorisés, `rounds` fois.
-local function scrubAll(s: State, rounds: number, ctx: Types.Context?): { Event }
+local function scrubAll(s: State, rounds: number, ctx: Types.Context?, tool: string?): { Event }
 	local out: { Event } = {}
 	local cells = allCells()
 	for _ = 1, rounds do
 		for i = 1, #cells, Atelier.MAX_CELLS_PER_SCRUB do
 			local batch = table.move(cells, i, math.min(i + Atelier.MAX_CELLS_PER_SCRUB - 1, #cells), 1, {})
-			for _, e in Atelier.apply(s, { type = "scrub", cells = batch }, ctx or CTX) do
+			for _, e in
+				Atelier.apply(s, { type = "scrub", cells = batch, tool = tool or "chiffon" }, ctx or CTX)
+			do
 				table.insert(out, e)
 			end
 		end
@@ -174,19 +176,54 @@ test("une couche de poussière part en deux passages, puis la toile se révèle"
 	eq(s.stats.cleaned, 1, "compteur")
 end)
 
-test("le vernis est long à la main, rapide au solvant", function()
+test("le vernis est long au chiffon, rapide au solvant", function()
 	local a = Atelier.newState(5)
 	buy(a, 0, 2, 50)
-	scrubAll(a, Balance.PASSES[1] + Balance.PASSES[2] - 1)
-	check(not (a.easel :: Types.Easel).revealed, "à la main : encore sale")
+	scrubAll(a, Balance.PASSES.chiffon[1] + Balance.PASSES.chiffon[2] - 1)
+	check(not (a.easel :: Types.Easel).revealed, "au chiffon : encore sale")
 	scrubAll(a, 1)
-	check((a.easel :: Types.Easel).revealed, "à la main : propre")
+	check((a.easel :: Types.Easel).revealed, "au chiffon : propre")
 
 	local b = Atelier.newState(5)
 	b.tools.solvant = true
 	buy(b, 0, 2, 50)
-	scrubAll(b, Balance.PASSES[1] + Balance.PASSES_VERNIS_SOLVANT)
+	scrubAll(b, Balance.PASSES.solvant[1] + Balance.PASSES.solvant[2], nil, "solvant")
 	check((b.easel :: Types.Easel).revealed, "au solvant : propre")
+end)
+
+test("on ne tient que les outils achetés", function()
+	local s = Atelier.newState(5)
+	buy(s, 0, 1, 50)
+	local ev = Atelier.apply(s, { type = "scrub", cells = { 1 }, tool = "solvant" }, CTX)
+	eq(ev[1].reason, "outil_absent", "pas de solvant")
+	ev = Atelier.apply(s, { type = "scrub", cells = { 1 }, tool = "marteau" }, CTX)
+	eq(ev[1].reason, "outil_absent", "outil inconnu")
+end)
+
+test("un repeint ne part qu'au scalpel, et le chiffon le dit", function()
+	local s = Atelier.newState(5)
+	s.tools.scalpel = true
+	buy(s, 1, 3, 500)
+	scrubAll(s, Balance.PASSES.chiffon[1] + Balance.PASSES.chiffon[2])
+	local ev = Atelier.apply(s, { type = "scrub", cells = { 1, 2 }, tool = "chiffon" }, CTX)
+	local w = find(ev, "wrong_tool")
+	check(w ~= nil, "mauvais outil signalé")
+	eq(w.best, "scalpel", "conseil")
+	ev = scrubAll(s, Balance.PASSES.scalpel[3], nil, "scalpel")
+	check(find(ev, "revealed") ~= nil, "révélée au scalpel")
+end)
+
+test("le frottage renvoie l'avancement de chaque case touchée", function()
+	local s = Atelier.newState(5)
+	buy(s, 0, 2, 50)
+	local ev = Atelier.apply(s, { type = "scrub", cells = { 7 }, tool = "chiffon" }, CTX)
+	local c = ev[1].changed
+	eq(c[1], 7, "case")
+	eq(c[2], 0, "couches")
+	eq(c[3], 1, "passages")
+	ev = Atelier.apply(s, { type = "scrub", cells = { 7 }, tool = "chiffon" }, CTX)
+	eq(ev[1].changed[2], 1, "poussière enlevée")
+	eq(ev[1].changed[3], 0, "passages remis à zéro")
 end)
 
 test("finir à 100 % vaut plus que révéler à 85 %", function()
@@ -199,7 +236,7 @@ test("finir à 100 % vaut plus que révéler à 85 %", function()
 	for _ = 1, 2 do
 		for i = 1, n, Atelier.MAX_CELLS_PER_SCRUB do
 			local batch = table.move(cells, i, math.min(i + Atelier.MAX_CELLS_PER_SCRUB - 1, n), 1, {})
-			Atelier.apply(s, { type = "scrub", cells = batch }, CTX)
+			Atelier.apply(s, { type = "scrub", cells = batch, tool = "chiffon" }, CTX)
 		end
 	end
 	check(e.revealed, "révélée")
@@ -214,7 +251,7 @@ test("insister au solvant abîme la peinture, jusqu'à un plafond", function()
 	local s = Atelier.newState(5)
 	s.tools.solvant = true
 	buy(s, 1, 1, 1000)
-	local ev = scrubAll(s, 200)
+	local ev = scrubAll(s, 200, nil, "solvant")
 	check(find(ev, "damaged") ~= nil, "pas de dégât")
 	eq((s.easel :: Types.Easel).dmg, Balance.DAMAGE_MAX, "plafond")
 end)
@@ -328,7 +365,7 @@ test("acheter un outil, une seule fois", function()
 	eq(s.money, 880, "argent")
 	eq(Atelier.apply(s, { type = "buy_tool", id = "eponge" }, CTX)[1].reason, "deja_la", "refus")
 	eq(Atelier.apply(s, { type = "buy_tool", id = "laser" }, CTX)[1].reason, "outil_inconnu", "refus")
-	check(Atelier.brushRadius(s) == Balance.BRUSH_RADIUS[2], "brosse large")
+	check(Atelier.brushRadius(s, "chiffon") == Balance.BRUSH.eponge, "brosse large")
 end)
 
 test("ouvrir Drouot coûte, puis y retourner est gratuit", function()

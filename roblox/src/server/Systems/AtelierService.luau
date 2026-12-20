@@ -93,6 +93,9 @@ local function sanitize(raw: unknown): Types.Action?
 	if typeof(r.id) == "string" and #r.id <= 32 then
 		a.id = r.id
 	end
+	if typeof(r.tool) == "string" and #r.tool <= 16 then
+		a.tool = r.tool
+	end
 	if t == "scrub" then
 		if typeof(r.cells) ~= "table" then
 			return nil

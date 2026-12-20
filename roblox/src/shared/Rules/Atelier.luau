@@ -136,7 +136,7 @@ end
 -- Ce qu'il manque pour enlever toutes les couches d'un lot ("" si rien).
 function Atelier.missingTool(s: State, lot: Lot): string
 	for k = 1, lot.layers do
-		local need = Balance.LAYERS[k].tool
+		local need = Balance.LAYERS[k].needs
 		if need ~= "" and not s.tools[need] then
 			return need
 		end
@@ -212,16 +212,40 @@ end
 
 -- --- Le nettoyage -------------------------------------------------------------------------
 
--- Passages pour enlever la couche k (1 poussière, 2 vernis, 3 repeint).
-function Atelier.passesFor(s: State, k: number): number
-	if k == 2 and s.tools.solvant then
-		return Balance.PASSES_VERNIS_SOLVANT
+-- L'outil en main est-il permis ? (le chiffon toujours, les autres une fois achetés)
+function Atelier.canHold(s: State, tool: string): boolean
+	for _, t in Balance.HAND_TOOLS do
+		if t.id == tool then
+			return t.owned == "" or s.tools[t.owned] == true
+		end
 	end
-	return Balance.PASSES[k]
+	return false
 end
 
-function Atelier.brushRadius(s: State): number
-	return if s.tools.eponge then Balance.BRUSH_RADIUS[2] else Balance.BRUSH_RADIUS[1]
+-- Passages pour enlever la couche k avec cet outil (0 = l'outil n'y fait rien).
+function Atelier.passesFor(tool: string, k: number): number
+	local row = Balance.PASSES[tool]
+	return if row then row[k] or 0 else 0
+end
+
+-- Rayon de la brosse de cet outil, en cases.
+function Atelier.brushRadius(s: State, tool: string): number
+	if tool == "chiffon" and s.tools.eponge then
+		return Balance.BRUSH.eponge
+	end
+	return Balance.BRUSH[tool] or Balance.BRUSH.chiffon
+end
+
+-- L'outil qui convient le mieux à une couche (pour guider le joueur).
+function Atelier.bestToolFor(s: State, k: number): string
+	local best, bestPasses = "", math.huge
+	for _, t in Balance.HAND_TOOLS do
+		local n = Atelier.passesFor(t.id, k)
+		if n > 0 and n < bestPasses and Atelier.canHold(s, t.id) then
+			best, bestPasses = t.id, n
+		end
+	end
+	return best
 end
 
 function Atelier.cleanShare(e: Easel): number
@@ -243,7 +267,7 @@ function Atelier.dealerPrice(value: number, ctx: Context): number
 	return p
 end
 
-local function scrub(s: State, cells: { any }, ctx: Context): { Event }
+local function scrub(s: State, cells: { any }, tool: string, ctx: Context): { Event }
 	local e = s.easel
 	if e == nil then
 		return no("rien_a_frotter")
@@ -251,11 +275,16 @@ local function scrub(s: State, cells: { any }, ctx: Context): { Event }
 	if #cells > Atelier.MAX_CELLS_PER_SCRUB then
 		return no("trop_de_cases")
 	end
+	if not Atelier.canHold(s, tool) then
+		return no("outil_absent")
+	end
 	local n = Atelier.CELLS
 	local layers = e.lot.layers
-	local changed: { number } = {} -- paires (case, couches enlevées)
+	local harsh = Balance.HARSH[tool] == true
+	-- Triplets (case, couches enlevées, passages dans la couche en cours) des cases touchées.
+	local changed: { number } = {}
 	local ev: { Event } = {}
-	local newly = 0
+	local newly, useless, uselessLayer = 0, 0, 0
 	for _, c in cells do
 		if type(c) ~= "number" or c ~= c or c % 1 ~= 0 or c < 1 or c > n then
 			continue
@@ -263,34 +292,49 @@ local function scrub(s: State, cells: { any }, ctx: Context): { Event }
 		local done = e.layer[c]
 		if done < layers then
 			local k = done + 1
-			local need = Balance.LAYERS[k].tool
-			if need ~= "" and not s.tools[need] then
+			local need = Atelier.passesFor(tool, k)
+			if need == 0 then
+				useless += 1
+				uselessLayer = k
 				continue
 			end
 			e.pass[c] += 1
-			if e.pass[c] >= Atelier.passesFor(s, k) then
+			if e.pass[c] >= need then
 				e.layer[c] = k
 				e.pass[c] = 0
-				table.insert(changed, c)
-				table.insert(changed, k)
 				if k == layers then
 					e.clean += 1
 					newly += 1
 				end
 			end
-		elseif s.tools.solvant then
-			-- Insister sur une case propre avec le solvant abîme la peinture.
+			table.insert(changed, c)
+			table.insert(changed, e.layer[c])
+			table.insert(changed, e.pass[c])
+		elseif harsh then
+			-- Insister sur une case propre avec un outil dur abîme la peinture.
 			e.pass[c] += 1
 			local over = e.pass[c] - Balance.SOLVENT_OVERSCRUB
 			if over > 0 and over % Balance.DAMAGE_EVERY == 0 and e.dmg < Balance.DAMAGE_MAX then
 				e.dmg = math.min(Balance.DAMAGE_MAX, e.dmg + Balance.DAMAGE_STEP)
-				push(ev, { type = "damaged", cell = c, dmg = e.dmg })
+				push(ev, { type = "damaged", cell = c, dmg = e.dmg, tool = tool })
 			end
 		end
 	end
 	if #changed > 0 then
-		local first: Event = { type = "scrubbed", changed = changed, share = Atelier.cleanShare(e) }
+		local first: Event =
+			{ type = "scrubbed", changed = changed, share = Atelier.cleanShare(e), tool = tool }
+		if e.revealed then
+			-- Une fois révélée, la finition se voit sur le cartel.
+			first.value = Atelier.easelValue(e)
+		end
 		table.insert(ev, 1, first)
+	elseif useless > 0 then
+		push(ev, {
+			type = "wrong_tool",
+			tool = tool,
+			layer = uselessLayer,
+			best = Atelier.bestToolFor(s, uselessLayer),
+		})
 	end
 	if newly > 0 and not e.revealed and Atelier.cleanShare(e) >= Balance.REVEAL_SHARE then
 		e.revealed = true
@@ -538,7 +582,9 @@ function Atelier.apply(s: State, a: Action, ctx: Context): { Event }
 	elseif t == "refresh_etal" then
 		ev = refreshEtal(s, ctx)
 	elseif t == "scrub" then
-		ev = if type(a.cells) == "table" then scrub(s, a.cells :: { any }, ctx) else no("cases_invalides")
+		ev = if type(a.cells) == "table"
+			then scrub(s, a.cells :: { any }, tostring(a.tool or "chiffon"), ctx)
+			else no("cases_invalides")
 	elseif t == "sell" then
 		ev = sell(s, ctx)
 	elseif t == "hang" then

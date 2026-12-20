@@ -76,17 +76,34 @@ Balance.MINORS = { "Jongkind", "Lépine", "Guillaumin", "Maufra", "Boudin", "Loi
 -- Cadres, du plus pauvre au plus riche.
 Balance.FRAMES = { "nu", "bois", "dore", "baroque" }
 
--- Les trois couches, de la surface vers la peinture.
+-- Les trois couches, de la surface vers la peinture. `needs` : outil à posséder pour acheter une
+-- toile qui a cette couche.
 Balance.LAYERS = {
-	{ id = "poussiere", name = "Poussière", tool = "" },
-	{ id = "vernis", name = "Vernis jauni", tool = "" },
-	{ id = "repeint", name = "Repeint", tool = "scalpel" },
+	{ id = "poussiere", name = "Poussière", needs = "" },
+	{ id = "vernis", name = "Vernis jauni", needs = "" },
+	{ id = "repeint", name = "Repeint", needs = "scalpel" },
 }
 
--- Passages nécessaires par couche, à la main.
-Balance.PASSES = { 2, 6, 3 }
--- Avec le solvant, le vernis part bien plus vite.
-Balance.PASSES_VERNIS_SOLVANT = 2
+-- Les outils qu'on tient en main pour frotter. `owned` : outil à acheter ("" = au départ).
+Balance.HAND_TOOLS = {
+	{ id = "chiffon", name = "Chiffon", owned = "" },
+	{ id = "solvant", name = "Coton et solvant", owned = "solvant" },
+	{ id = "scalpel", name = "Scalpel", owned = "scalpel" },
+}
+
+-- Passages nécessaires par outil et par couche (poussière, vernis, repeint) ; 0 = sans effet.
+-- Le chiffon vient à bout du vernis, mais lentement ; seul le scalpel gratte un repeint.
+Balance.PASSES = {
+	chiffon = { 2, 6, 0 },
+	solvant = { 2, 2, 0 },
+	scalpel = { 0, 0, 3 },
+} :: { [string]: { number } }
+
+-- Ces outils abîment la peinture si l'on insiste sur une case déjà propre.
+Balance.HARSH = { solvant = true, scalpel = true } :: { [string]: boolean }
+
+-- Rayon de la brosse, en cases, par outil (l'éponge élargit le chiffon).
+Balance.BRUSH = { chiffon = 1.3, eponge = 2.1, solvant = 1.2, scalpel = 0.8 } :: { [string]: number }
 
 -- La toile est découpée en cases.
 Balance.GRID_W = 20
@@ -96,10 +113,7 @@ Balance.REVEAL_SHARE = 0.85
 -- Au-delà, chaque case propre en plus ajoute à la valeur, jusqu'à ce bonus à 100 %.
 Balance.FINISH_BONUS = 0.2
 
--- Rayon de la brosse, en cases : à la main, puis avec l'éponge.
-Balance.BRUSH_RADIUS = { 1.3, 2.1 }
-
--- Le solvant abîme la peinture si l'on insiste sur une case déjà propre.
+-- Insister sur une case propre avec un outil dur abîme la peinture.
 Balance.SOLVENT_OVERSCRUB = 8
 Balance.DAMAGE_EVERY = 6
 Balance.DAMAGE_STEP = 5
@@ -117,13 +131,13 @@ Balance.OFFLINE_SHARE = 0.5
 Balance.OFFLINE_CAP = 2 * 60 * 60
 
 Balance.TOOLS = {
-	{ id = "eponge", name = "L'éponge", price = 120, text = "Frotte plus large." },
+	{ id = "eponge", name = "L'éponge", price = 120, text = "Ton chiffon frotte plus large." },
 	{ id = "loupe", name = "La loupe", price = 450, text = "Estimation sur l'étal, et de meilleurs lots." },
 	{
 		id = "solvant",
 		name = "Le solvant",
 		price = 600,
-		text = "Le vernis part trois fois plus vite, mais n'insiste pas sur une case propre.",
+		text = "Le vernis part trois fois plus vite. N'insiste pas sur une case propre.",
 	},
 	{
 		id = "scalpel",

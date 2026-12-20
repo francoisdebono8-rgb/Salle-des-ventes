@@ -1,346 +1,374 @@
 --!strict
--- L'écran de l'atelier. Il ne décide de rien : il montre l'état envoyé par le serveur et lui
--- envoie des demandes (acheter, frotter, vendre…). Version de travail de la semaine 1 :
--- tout fonctionne, la direction artistique (Paris 1958) vient en semaine 3.
---
--- Gabarit : colonne gauche (argent, revenu, Vautrin, lieux), barre haute (outils), centre
--- (l'étal ou le chevalet), colonne droite (la galerie), boutons d'action en bas.
+-- L'écran de l'atelier, mis en scène comme une pièce et pas comme un tableau de bord : le billet
+-- de Vautrin épinglé en haut à gauche, le carnet de comptes en haut à droite, au centre l'étal
+-- ou le chevalet, les panneaux des lieux en bas à gauche, la galerie en bas à droite.
+-- L'écran ne décide de rien : il envoie des demandes au serveur et rejoue ce qu'il répond.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Rules.Balance)
 local Paintings = require(Shared.Content.Paintings)
 local Net = require(Shared.Net)
+local UI = script.Parent.Parent:WaitForChild("UI")
+local Theme = require(UI:WaitForChild("Theme"))
+local Sfx = require(UI:WaitForChild("Sfx"))
+local Easel = require(UI:WaitForChild("Easel"))
+
+local C = Theme.color
+local F = Theme.font
+local make = Theme.make
+local francs = Theme.francs
 
 local AtelierUI = {}
 
--- Palette : bordeaux, crème, noir, or ; bleu pour avancer, rouge pour refuser.
-local C = {
-	ink = Color3.fromRGB(21, 17, 15),
-	panel = Color3.fromRGB(38, 28, 26),
-	bordeaux = Color3.fromRGB(107, 30, 42),
-	cream = Color3.fromRGB(242, 230, 207),
-	gold = Color3.fromRGB(201, 162, 74),
-	blue = Color3.fromRGB(46, 90, 136),
-	red = Color3.fromRGB(158, 43, 37),
-	muted = Color3.fromRGB(160, 145, 125),
-	dust = Color3.fromRGB(112, 96, 76),
-	varnish = Color3.fromRGB(160, 118, 40),
-	overpaint = Color3.fromRGB(78, 86, 66),
-}
-local TITLE = Enum.Font.Garamond
-local BODY = Enum.Font.GothamMedium
-
-local TIER_NAMES = { [0] = "Une croûte", [1] = "Une belle toile", [2] = "Un chef-d'œuvre !" }
 local REASONS: { [string]: string } = {
 	pas_assez_d_argent = "Pas assez d'argent.",
 	chevalet_occupe = "Finis d'abord la toile du chevalet.",
-	il_faut_un_outil = "Il te faut le scalpel pour gratter ce repeint.",
+	il_faut_un_outil = "Ce repeint demande un scalpel.",
 	mur_plein = "Ton mur est plein. Revends une toile de ta galerie.",
 	trop_tot = "Le marchand déballe… patiente un peu.",
 	deja_la = "Tu l'as déjà.",
+	outil_absent = "Tu n'as pas encore cet outil.",
 }
 
--- --- Petits outils d'interface ------------------------------------------------------------
-
-local function make(class: string, props: { [string]: any }, children: { Instance }?): any
-	local inst = Instance.new(class)
-	for k, v in props do
-		if k ~= "Parent" then
-			(inst :: any)[k] = v
-		end
-	end
-	for _, child in children or {} do
-		child.Parent = inst
-	end
-	if props.Parent then
-		inst.Parent = props.Parent
-	end
-	return inst
-end
-
-local function corner(r: number): UICorner
-	return make("UICorner", { CornerRadius = UDim.new(0, r) })
-end
-
-local function label(text: string, size: number, color: Color3, font: Enum.Font?): TextLabel
-	return make("TextLabel", {
-		BackgroundTransparency = 1,
-		Text = text,
-		TextSize = size,
-		TextColor3 = color,
-		Font = font or BODY,
-		TextWrapped = true,
-		Size = UDim2.new(1, 0, 0, size + 6),
-	})
-end
-
-local function button(text: string, color: Color3, onClick: () -> ()): TextButton
-	local b: TextButton = make("TextButton", {
-		Text = text,
-		TextSize = 18,
-		Font = BODY,
-		TextColor3 = C.cream,
-		BackgroundColor3 = color,
-		AutoButtonColor = true,
-		Size = UDim2.new(1, 0, 0, 44),
-	}, { corner(8) })
-	b.Activated:Connect(function()
-		onClick()
-	end)
-	return b
-end
-
-local function francs(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (out:gsub("^ ", "")) .. " F"
-end
-
-local function vlist(parent: Instance, pad: number)
-	make("UIListLayout", {
-		Parent = parent,
-		Padding = UDim.new(0, pad),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	})
-end
+local view: { [string]: any } = {}
+local ui: { [string]: any } = {}
 
 local function send(action: { [string]: any })
 	Net.action():FireServer(action)
 end
 
--- Couleur d'attente d'une toile sans image : tirée de sa graine, toujours la même.
-local function placeholderColor(seed: number): Color3
-	local h = (seed % 360) / 360
-	return Color3.fromHSV(h, 0.35, 0.75)
+-- --- Pièces de l'écran --------------------------------------------------------------------
+
+-- Un morceau de papier légèrement de travers, comme posé à la main.
+local function paper(parent: Instance, props: { [string]: any }): Frame
+	local p = make("Frame", {
+		Parent = parent,
+		BackgroundColor3 = C.cream,
+	}, {
+		Theme.corner(3),
+		Theme.stroke(C.ink, 1.5, 0.4),
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.cream, C.paper) }),
+	})
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	return p
 end
 
--- --- État ---------------------------------------------------------------------------------
-
-local view: { [string]: any } = {}
-local ui: { [string]: any } = {}
-
--- --- Construction de l'écran --------------------------------------------------------------
-
-local function buildLeft(root: Instance)
-	local col = make("Frame", {
-		Parent = root,
-		BackgroundColor3 = C.panel,
-		Size = UDim2.new(0.2, 0, 1, -16),
-		Position = UDim2.new(0, 8, 0, 8),
+local function pushButton(parent: Instance, text: string, color: Color3, onClick: () -> ()): TextButton
+	local b: TextButton = make("TextButton", {
+		Parent = parent,
+		Text = text,
+		Font = F.title,
+		TextScaled = true,
+		TextColor3 = C.cream,
+		BackgroundColor3 = color,
+		AutoButtonColor = true,
 	}, {
-		corner(10),
-		make(
-			"UIPadding",
-			{ PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }
-		),
+		Theme.corner(8),
+		Theme.stroke(C.ink, 2),
+		make("UIPadding", {
+			PaddingTop = UDim.new(0.18, 0),
+			PaddingBottom = UDim.new(0.18, 0),
+			PaddingLeft = UDim.new(0.06, 0),
+			PaddingRight = UDim.new(0.06, 0),
+		}),
 	})
-	vlist(col, 6)
+	b.Activated:Connect(function()
+		Sfx.play("click")
+		onClick()
+	end)
+	return b
+end
 
-	ui.money = label("", 30, C.gold, TITLE)
-	ui.money.Parent = col
-	ui.income = label("", 14, C.muted)
-	ui.income.Parent = col
-
-	local v = make("Frame", { Parent = col, BackgroundColor3 = C.bordeaux, Size = UDim2.new(1, 0, 0, 150) }, {
-		corner(8),
-		make(
-			"UIPadding",
-			{ PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }
-		),
+local function buildDecor(playerGui: Instance)
+	local decor = make("ScreenGui", {
+		Name = "Decor",
+		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None,
+		DisplayOrder = 0,
+		ResetOnSpawn = false,
 	})
-	vlist(v, 4)
-	label("VAUTRIN", 16, C.cream, TITLE).Parent = v
-	ui.debtAmount = label("", 22, C.cream, TITLE)
-	ui.debtAmount.Parent = v
-	ui.debtClock = label("", 14, C.cream)
-	ui.debtClock.Parent = v
-	ui.payButton = button("Payer d'avance", C.ink, function()
+	-- Le mur, éclairé par la verrière d'en haut.
+	make("Frame", { Parent = decor, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.wall }, {
+		make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, C.wallLight),
+				ColorSequenceKeypoint.new(0.55, C.wall),
+				ColorSequenceKeypoint.new(1, C.ink),
+			}),
+		}),
+	})
+	-- Le rayon de lumière de la verrière.
+	make("Frame", {
+		Parent = decor,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, -0.1),
+		Size = UDim2.fromScale(0.55, 1.1),
+		Rotation = -8,
+		BackgroundColor3 = C.goldLight,
+		BackgroundTransparency = 0.82,
+	}, {
+		make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+	-- Le plancher.
+	make("Frame", {
+		Parent = decor,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.14),
+		BackgroundColor3 = C.woodDark,
+	}, { make("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.wood, C.ink) }) })
+	decor.Parent = playerGui
+end
+
+local function buildVautrin(root: Instance)
+	local note = paper(root, {
+		Name = "Vautrin",
+		Position = UDim2.fromScale(0.015, 0.03),
+		Size = UDim2.fromScale(0.2, 0.2),
+		Rotation = -4,
+	})
+	make("UIAspectRatioConstraint", { Parent = note, AspectRatio = 1.25 })
+	-- L'épingle.
+	make("Frame", {
+		Parent = note,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.04),
+		Size = UDim2.fromScale(0.07, 0.09),
+		BackgroundColor3 = C.red,
+		ZIndex = 3,
+	}, { make("UICorner", { CornerRadius = UDim.new(1, 0) }), Theme.stroke(C.ink, 1) })
+	Theme.text("Vautrin", F.title, C.bordeaux, {
+		Parent = note,
+		Position = UDim2.fromScale(0.08, 0.1),
+		Size = UDim2.fromScale(0.84, 0.2),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	ui.debtText = Theme.text("", F.hand, C.ink, {
+		Parent = note,
+		Position = UDim2.fromScale(0.08, 0.32),
+		Size = UDim2.fromScale(0.84, 0.38),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+	ui.payButton = pushButton(note, "Payer maintenant", C.bordeaux, function()
 		send({ type = "pay_vautrin" })
 	end)
-	ui.payButton.Parent = v
-
-	label("OÙ CHINER", 14, C.muted, BODY).Parent = col
-	ui.places = {}
-	for i, place in Balance.PLACES do
-		local b = button(place.name, C.ink, function()
-			send({ type = "choose_place", i = i })
-		end)
-		b.TextSize = 15
-		b.Parent = col
-		ui.places[i] = b
-	end
+	ui.payButton.Position = UDim2.fromScale(0.08, 0.74)
+	ui.payButton.Size = UDim2.fromScale(0.84, 0.2)
 end
 
-local function buildTop(root: Instance)
-	local bar = make("Frame", {
+local function buildLedger(root: Instance)
+	local ledger = paper(root, {
+		Name = "Carnet",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(0.985, 0.03),
+		Size = UDim2.fromScale(0.2, 0.13),
+		Rotation = 2,
+	})
+	make("UIAspectRatioConstraint", { Parent = ledger, AspectRatio = 2.1 })
+	Theme.text("Caisse", F.label, C.muted, {
+		Parent = ledger,
+		Position = UDim2.fromScale(0.07, 0.06),
+		Size = UDim2.fromScale(0.5, 0.22),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	ui.money = Theme.text("…", F.number, C.ink, {
+		Parent = ledger,
+		Position = UDim2.fromScale(0.07, 0.26),
+		Size = UDim2.fromScale(0.86, 0.46),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	ui.income = Theme.text("", F.label, C.bordeaux, {
+		Parent = ledger,
+		Position = UDim2.fromScale(0.07, 0.74),
+		Size = UDim2.fromScale(0.86, 0.2),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+end
+
+local function buildPlaces(root: Instance)
+	local box = make("Frame", {
 		Parent = root,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0.015, 0.97),
+		Size = UDim2.fromScale(0.18, 0.3),
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0.56, 0, 0, 52),
-		Position = UDim2.new(0.22, 0, 0, 8),
 	})
 	make("UIListLayout", {
-		Parent = bar,
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 6),
+		Parent = box,
+		Padding = UDim.new(0.04, 0),
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	ui.tools = {}
-	for _, tool in Balance.TOOLS do
-		local b = button("", C.panel, function()
-			send({ type = "buy_tool", id = tool.id })
+	ui.places = {}
+	for i, _ in Balance.PLACES do
+		local b: TextButton = make("TextButton", {
+			Parent = box,
+			Text = "",
+			LayoutOrder = i,
+			Size = UDim2.fromScale(1, 0.28),
+			BackgroundColor3 = C.wood,
+			AutoButtonColor = true,
+			Rotation = if i % 2 == 0 then 1.5 else -1.5,
+		}, { Theme.corner(4), Theme.stroke(C.ink, 2) })
+		local t = Theme.text("", F.title, C.cream, {
+			Parent = b,
+			Position = UDim2.fromScale(0.06, 0.08),
+			Size = UDim2.fromScale(0.88, 0.84),
+		})
+		b.Activated:Connect(function()
+			Sfx.play("click")
+			send({ type = "choose_place", i = i })
 		end)
-		b.Size = UDim2.new(0.25, -5, 1, 0)
-		b.TextSize = 14
-		b.TextWrapped = true
-		b.Parent = bar
-		ui.tools[tool.id] = b
+		ui.places[i] = { button = b, label = t }
 	end
 end
 
-local function buildRight(root: Instance)
-	local col = make("Frame", {
-		Parent = root,
-		BackgroundColor3 = C.panel,
-		Size = UDim2.new(0.2, 0, 1, -16),
-		Position = UDim2.new(0.8, -8, 0, 8),
-	}, {
-		corner(10),
-		make(
-			"UIPadding",
-			{ PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }
-		),
+local function buildGallery(root: Instance)
+	ui.galleryButton = pushButton(root, "Ma galerie", C.bordeaux, function()
+		ui.gallery.Visible = not ui.gallery.Visible
+	end)
+	ui.galleryButton.AnchorPoint = Vector2.new(1, 1)
+	ui.galleryButton.Position = UDim2.fromScale(0.985, 0.97)
+	ui.galleryButton.Size = UDim2.fromScale(0.17, 0.08)
+
+	local panel = paper(root, {
+		Name = "Galerie",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(0.985, 0.88),
+		Size = UDim2.fromScale(0.3, 0.6),
+		Visible = false,
+		ZIndex = 10,
+		Active = true,
 	})
-	vlist(col, 6)
-	ui.wallTitle = label("MA GALERIE", 16, C.gold, TITLE)
-	ui.wallTitle.Parent = col
-	ui.wall = make("ScrollingFrame", {
-		Parent = col,
+	Theme.text("Ma galerie", F.title, C.bordeaux, {
+		Parent = panel,
+		Position = UDim2.fromScale(0.05, 0.02),
+		Size = UDim2.fromScale(0.9, 0.08),
+		ZIndex = 11,
+	})
+	ui.galleryList = make("ScrollingFrame", {
+		Parent = panel,
+		Position = UDim2.fromScale(0.04, 0.12),
+		Size = UDim2.fromScale(0.92, 0.85),
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, -40),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = C.muted,
+		ZIndex = 11,
 	})
-	vlist(ui.wall, 6)
+	make(
+		"UIListLayout",
+		{ Parent = ui.galleryList, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }
+	)
+	ui.gallery = panel
 end
 
-local function buildCenter(root: Instance)
-	local center = make("Frame", {
+local function buildEtal(root: Instance)
+	local etal = make("Frame", {
 		Parent = root,
+		Name = "Etal",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.56, 0.6),
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0.56, 0, 1, -140),
-		Position = UDim2.new(0.22, 0, 0, 68),
 	})
-	ui.center = center
-
-	-- L'étal : trois toiles encrassées.
-	ui.etal = make("Frame", { Parent = center, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	make("UIListLayout", {
-		Parent = ui.etal,
+		Parent = etal,
 		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, 10),
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0.03, 0),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-
-	-- Le chevalet : la toile et sa grille de crasse.
-	ui.easel = make(
-		"Frame",
-		{ Parent = center, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }
-	)
-	local canvas = make("Frame", {
-		Parent = ui.easel,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.48),
-		Size = UDim2.fromScale(0.9, 0.9),
-		BackgroundColor3 = C.ink,
-		ClipsDescendants = true,
-		Active = true,
-	}, {
-		make("UIAspectRatioConstraint", { AspectRatio = Balance.GRID_W / Balance.GRID_H }),
-		make("UIStroke", { Color = C.gold, Thickness = 6 }),
+	ui.etal = etal
+	local placeTitle = Theme.text("", F.title, C.cream, {
+		Parent = root,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.05),
+		Size = UDim2.fromScale(0.5, 0.08),
 	})
-	ui.canvas = canvas
-	ui.art = make("ImageLabel", {
-		Parent = canvas,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.muted,
-		ScaleType = Enum.ScaleType.Crop,
+	local placeSub = Theme.text("", F.label, C.goldLight, {
+		Parent = root,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.13),
+		Size = UDim2.fromScale(0.5, 0.035),
 	})
-	ui.artNote = make("TextLabel", {
-		Parent = canvas,
+	ui.placeTitle, ui.placeSub = placeTitle, placeSub
+	-- Chez le quincaillier : les améliorations qui ne se tiennent pas en main.
+	local shop = make("Frame", {
+		Parent = root,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.86),
+		Size = UDim2.fromScale(0.4, 0.065),
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		TextColor3 = C.ink,
-		TextTransparency = 0.6,
-		Font = TITLE,
-		TextScaled = true,
-		Text = "",
 	})
-	ui.cells = {}
-	for y = 0, Balance.GRID_H - 1 do
-		for x = 0, Balance.GRID_W - 1 do
-			ui.cells[y * Balance.GRID_W + x + 1] = make("Frame", {
-				Parent = canvas,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1 / Balance.GRID_W, 1, 1 / Balance.GRID_H, 1),
-				Position = UDim2.fromScale(x / Balance.GRID_W, y / Balance.GRID_H),
-				BackgroundColor3 = C.dust,
-			})
-		end
+	make("UIListLayout", {
+		Parent = shop,
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0.04, 0),
+	})
+	ui.upgrades = {}
+	for _, id in { "eponge", "loupe" } do
+		local b = pushButton(shop, "", C.woodDark, function()
+			send({ type = "buy_tool", id = id })
+		end)
+		b.Size = UDim2.fromScale(0.48, 1)
+		b.Font = F.label
+		ui.upgrades[id] = b
 	end
-	ui.progress = label("", 16, C.cream)
-	ui.progress.Position = UDim2.new(0, 0, 1, -22)
-	ui.progress.Parent = ui.easel
+	ui.etalScreen = { etal, placeTitle, placeSub, shop }
 end
 
-local function buildBottom(root: Instance)
-	ui.blue = button("", C.blue, function() end)
-	ui.blue.Size = UDim2.new(0.27, 0, 0, 56)
-	ui.blue.Position = UDim2.new(0.22, 0, 1, -68)
-	ui.blue.TextSize = 20
-	ui.blue.Parent = root
-	ui.red = button("", C.red, function() end)
-	ui.red.Size = UDim2.new(0.27, 0, 0, 56)
-	ui.red.Position = UDim2.new(0.51, 0, 1, -68)
-	ui.red.TextSize = 20
-	ui.red.Parent = root
-	ui.blueAction = nil :: (() -> ())?
-	ui.redAction = nil :: (() -> ())?
-	ui.blue.Activated:Connect(function()
+local function buildActions(root: Instance)
+	ui.blue = pushButton(root, "", C.blue, function()
 		local fn = ui.blueAction :: (() -> ())?
 		if fn then
 			fn()
 		end
 	end)
-	ui.red.Activated:Connect(function()
-		local fn = ui.redAction :: (() -> ())?
+	ui.blue.AnchorPoint = Vector2.new(1, 1)
+	ui.blue.Position = UDim2.fromScale(0.49, 0.975)
+	ui.blue.Size = UDim2.fromScale(0.2, 0.08)
+	ui.gold = pushButton(root, "", C.gold, function()
+		local fn = ui.goldAction :: (() -> ())?
 		if fn then
 			fn()
 		end
 	end)
+	ui.gold.AnchorPoint = Vector2.new(0, 1)
+	ui.gold.Position = UDim2.fromScale(0.51, 0.975)
+	ui.gold.Size = UDim2.fromScale(0.2, 0.08)
+	ui.gold.TextColor3 = C.ink
 
-	ui.toast = make("TextLabel", {
-		Parent = root,
+	ui.toast = paper(root, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 70),
-		Size = UDim2.new(0.5, 0, 0, 44),
-		BackgroundColor3 = C.ink,
-		BackgroundTransparency = 0.1,
-		TextColor3 = C.cream,
-		Font = BODY,
-		TextSize = 18,
-		TextWrapped = true,
+		Position = UDim2.fromScale(0.5, 0.012),
+		Size = UDim2.fromScale(0.42, 0.06),
 		Visible = false,
-		ZIndex = 10,
-	}, { corner(8) })
+		ZIndex = 20,
+	})
+	ui.toastText = Theme.text("", F.label, C.ink, {
+		Parent = ui.toast,
+		Position = UDim2.fromScale(0.04, 0.12),
+		Size = UDim2.fromScale(0.92, 0.76),
+		ZIndex = 21,
+	})
 end
 
 -- --- Affichage ----------------------------------------------------------------------------
@@ -349,44 +377,70 @@ local toastToken = 0
 local function toast(text: string, color: Color3?)
 	toastToken += 1
 	local my = toastToken
-	ui.toast.Text = text
-	ui.toast.BackgroundColor3 = color or C.ink
+	ui.toastText.Text = text
+	ui.toastText.TextColor3 = color or C.ink
 	ui.toast.Visible = true
-	task.delay(2.6, function()
+	ui.toast.Position = UDim2.fromScale(0.5, -0.08)
+	TweenService:Create(ui.toast, TweenInfo.new(0.3, Enum.EasingStyle.Back), {
+		Position = UDim2.fromScale(0.5, 0.012),
+	}):Play()
+	task.delay(2.8, function()
 		if toastToken == my then
 			ui.toast.Visible = false
 		end
 	end)
 end
 
-local function setButtons(blueText: string?, blueFn: (() -> ())?, redText: string?, redFn: (() -> ())?)
+local function setActions(blueText: string?, blueFn: (() -> ())?, goldText: string?, goldFn: (() -> ())?)
 	ui.blue.Visible = blueText ~= nil
 	ui.blue.Text = blueText or ""
 	ui.blueAction = blueFn
-	ui.red.Visible = redText ~= nil
-	ui.red.Text = redText or ""
-	ui.redAction = redFn
+	ui.gold.Visible = goldText ~= nil
+	ui.gold.Text = goldText or ""
+	ui.goldAction = goldFn
 end
 
-local function layerColor(k: number): (Color3, number)
-	if k == 1 then
-		return C.dust, 0.05
-	elseif k == 2 then
-		return C.varnish, 0.3
+local function titleOf(f: { [string]: any }): string
+	if f.tier == 2 then
+		local p = Paintings.byId[f.pid]
+		return if p then p.title .. " — " .. p.artist else "Un chef-d'œuvre"
+	elseif f.tier == 1 then
+		return "Une belle toile de " .. tostring(f.minor)
 	end
-	return C.overpaint, 0
+	return "Une croûte"
 end
 
-local function paintCell(i: number, done: number, layers: number)
-	local cell = ui.cells[i]
-	if done >= layers then
-		cell.BackgroundTransparency = 1
+local function dealerOf(value: number): number
+	local p = math.floor(value * Balance.DEALER_SHARE + 0.5)
+	return if view.perks and view.perks.x2 then p * 2 else p
+end
+
+local function renderMoney()
+	ui.money.Text = francs(view.money or 0)
+	local inc = view.income or 0
+	ui.income.Text = if inc > 0 then "+" .. francs(inc * 60) .. " / min" else ""
+end
+
+local function renderDebt()
+	local d = view.debt
+	if d == nil then
 		return
 	end
-	-- La crasse visible est la couche du dessus qui reste : n° done + 1.
-	local color, transparency = layerColor(done + 1)
-	cell.BackgroundColor3 = color
-	cell.BackgroundTransparency = transparency
+	if d.free then
+		ui.debtText.Text = "Quittance. Tu ne me dois plus rien… pour l'instant."
+		ui.payButton.Visible = false
+	elseif not d.started then
+		ui.debtText.Text = "Je repasserai quand tu auras vendu quelque chose."
+		ui.payButton.Visible = false
+	else
+		ui.debtText.Text = string.format(
+			"Je passe dans %d:%02d.\nPrépare %s.",
+			math.floor(d.left / 60),
+			math.floor(d.left % 60),
+			francs(d.amount)
+		)
+		ui.payButton.Visible = true
+	end
 end
 
 local function renderEtal()
@@ -396,162 +450,156 @@ local function renderEtal()
 		end
 	end
 	for i, lot in view.etal or {} do
+		-- Une étiquette de lot attachée à une toile encrassée.
 		local card = make("Frame", {
 			Parent = ui.etal,
-			BackgroundColor3 = C.panel,
-			Size = UDim2.new(0.31, 0, 0.92, 0),
-		}, {
-			corner(10),
-			make("UIPadding", {
-				PaddingTop = UDim.new(0, 10),
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 10),
-			}),
+			LayoutOrder = i,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(0.3, 1),
 		})
-		vlist(card, 6)
-		make("Frame", {
+		local canvas = make("Frame", {
 			Parent = card,
-			BackgroundColor3 = placeholderColor(lot.artSeed),
-			Size = UDim2.new(1, 0, 0.42, 0),
+			Size = UDim2.fromScale(1, 0.5),
+			BackgroundColor3 = Color3.fromHSV((lot.artSeed % 360) / 360, 0.3, 0.6),
 		}, {
-			corner(4),
-			make("UIStroke", {
-				Color = if lot.frame == "nu" then C.ink else C.gold,
-				Thickness = if lot.frame == "baroque" then 6 else 3,
-			}),
-			make(
-				"Frame",
-				{ BackgroundColor3 = C.dust, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1) }
+			Theme.stroke(
+				if lot.frame == "nu" then C.ink else C.gold,
+				if lot.frame == "baroque" then 7 else 4
 			),
 		})
-		label("Cadre " .. lot.frame, 14, C.muted).Parent = card
-		label(lot.prov, 16, C.cream, TITLE).Parent = card
-		local layers = {}
+		make("Frame", {
+			Parent = canvas,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = if lot.layers >= 3
+				then C.overpaint
+				elseif lot.layers == 2 then C.varnish
+				else C.dust,
+			BackgroundTransparency = 0.12,
+		}, {
+			make("UIGradient", {
+				Rotation = (lot.artSeed % 90) - 45,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.1),
+					NumberSequenceKeypoint.new(0.6, 0.25),
+					NumberSequenceKeypoint.new(1, 0),
+				}),
+			}),
+		})
+		local tag = paper(card, {
+			Position = UDim2.fromScale(0.04, 0.54),
+			Size = UDim2.fromScale(0.92, 0.46),
+			Rotation = (i - 2) * 2,
+		})
+		Theme.text(string.format("Lot n° %d", 100 + (lot.artSeed % 900)), F.label, C.muted, {
+			Parent = tag,
+			Position = UDim2.fromScale(0.06, 0.04),
+			Size = UDim2.fromScale(0.88, 0.13),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		Theme.text(lot.prov, F.title, C.ink, {
+			Parent = tag,
+			Position = UDim2.fromScale(0.06, 0.17),
+			Size = UDim2.fromScale(0.88, 0.17),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		local dirt = {}
 		for k = 1, lot.layers do
-			table.insert(layers, Balance.LAYERS[k].name)
+			table.insert(dirt, Balance.LAYERS[k].name:lower())
 		end
-		label(table.concat(layers, " + "), 13, C.muted).Parent = card
+		local details = "Cadre " .. lot.frame .. " · " .. table.concat(dirt, ", ")
 		if lot.est then
-			label("Estimation " .. francs(lot.est[1]) .. " – " .. francs(lot.est[2]), 13, C.gold).Parent =
-				card
+			details ..= "\nEstimé " .. francs(lot.est[1]) .. " – " .. francs(lot.est[2])
 		end
+		Theme.text(details, F.label, C.ink, {
+			Parent = tag,
+			Position = UDim2.fromScale(0.06, 0.36),
+			Size = UDim2.fromScale(0.88, 0.26),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
 		local canBuy = lot.missingTool == "" and (view.money or 0) >= lot.price
-		local b = button(
+		local b = pushButton(
+			tag,
 			if lot.missingTool ~= "" then "Il faut le scalpel" else "Acheter " .. francs(lot.price),
-			if canBuy then C.blue else C.ink,
+			if canBuy then C.blue else C.muted,
 			function()
 				send({ type = "buy_lot", i = i })
 			end
 		)
-		b.Parent = card
+		b.Position = UDim2.fromScale(0.06, 0.66)
+		b.Size = UDim2.fromScale(0.88, 0.28)
 	end
 end
 
-local function renderEasel()
-	local e = view.easel
-	if e == nil then
-		return
-	end
-	local p = if e.art ~= "" then Paintings.byId[e.art] else nil
-	if p and p.image ~= "" then
-		ui.art.Image = p.image
-		ui.art.BackgroundColor3 = C.ink
-		ui.artNote.Text = ""
-	else
-		ui.art.Image = ""
-		ui.art.BackgroundColor3 = if p
-			then Color3.fromRGB(p.tint[1], p.tint[2], p.tint[3])
-			else placeholderColor(e.lot.artSeed)
-		ui.artNote.Text = if p then p.title else ""
-	end
-	for i = 1, #ui.cells do
-		paintCell(i, e.layer[i] or 0, e.lot.layers)
-	end
-	local share = e.clean / #ui.cells
-	ui.progress.Text = string.format("Propre à %d %%", math.floor(share * 100))
-end
-
-local function revealTitle(e: { [string]: any }): string
-	if e.tier == 2 then
-		local p = Paintings.byId[e.pid or e.art]
-		return if p then string.format("%s — %s (%d)", p.title, p.artist, p.year) else TIER_NAMES[2]
-	elseif e.tier == 1 then
-		return "Une belle toile de " .. tostring(e.minor)
-	end
-	return TIER_NAMES[0]
-end
-
-local function render()
-	ui.money.Text = francs(view.money or 0)
-	ui.income.Text = if (view.income or 0) > 0
-		then string.format("Ta galerie rapporte %s / min", francs(view.income * 60))
-		else "Accroche des toiles pour gagner en continu."
-
-	local d = view.debt
-	if d then
-		if d.free then
-			ui.debtAmount.Text = "Tu ne lui dois plus rien."
-			ui.debtClock.Text = ""
-			ui.payButton.Visible = false
-		else
-			ui.debtAmount.Text = "Te réclame " .. francs(d.amount)
-			ui.debtClock.Text = if d.started
-				then string.format("Passe dans %d:%02d", math.floor(d.left / 60), math.floor(d.left % 60))
-				else "Il viendra après ta première vente."
-			ui.payButton.Visible = d.started
-		end
-	end
-
-	for i, b in ui.places do
-		local place = Balance.PLACES[i]
-		local open = view.unlocked and view.unlocked[i]
-		b.Text = if open then place.name else place.name .. " — " .. francs(place.unlock)
-		b.BackgroundColor3 = if view.place == i then C.bordeaux else C.ink
-	end
-	for _, tool in Balance.TOOLS do
-		local b = ui.tools[tool.id]
-		local has = view.tools and view.tools[tool.id]
-		b.Text = if has then tool.name .. " ✓" else tool.name .. "\n" .. francs(tool.price)
-		b.BackgroundColor3 = if has then C.bordeaux else C.panel
-	end
-
-	ui.wallTitle.Text = string.format("MA GALERIE %d/%d", #(view.wall or {}), view.wallSlots or 0)
-	for _, child in ui.wall:GetChildren() do
+local function renderGallery()
+	ui.galleryButton.Text = string.format("Ma galerie  %d/%d", #(view.wall or {}), view.wallSlots or 0)
+	for _, child in ui.galleryList:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
 		end
 	end
 	for i, f in view.wall or {} do
-		local row = make(
-			"Frame",
-			{ Parent = ui.wall, BackgroundColor3 = C.ink, Size = UDim2.new(1, 0, 0, 74) },
-			{ corner(6) }
-		)
-		local t = label(revealTitle(f), 13, C.cream, TITLE)
-		t.Size = UDim2.new(1, -8, 0, 34)
-		t.Position = UDim2.new(0, 4, 0, 2)
-		t.Parent = row
-		local b = button("Revendre " .. francs(f.val * Balance.DEALER_SHARE), C.panel, function()
+		local row = make("Frame", {
+			Parent = ui.galleryList,
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 64),
+			BackgroundTransparency = 1,
+			ZIndex = 12,
+		})
+		Theme.text(titleOf(f), F.title, C.ink, {
+			Parent = row,
+			Size = UDim2.fromScale(0.62, 1),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 12,
+		})
+		local b = pushButton(row, "Revendre " .. francs(dealerOf(f.val)), C.woodDark, function()
 			send({ type = "unhang", i = i })
 		end)
-		b.Size = UDim2.new(1, -8, 0, 32)
-		b.Position = UDim2.new(0, 4, 0, 38)
-		b.TextSize = 13
-		b.Parent = row
+		b.Position = UDim2.fromScale(0.64, 0.15)
+		b.Size = UDim2.fromScale(0.36, 0.7)
+		b.Font = F.label
+		b.ZIndex = 12
 	end
+end
+
+local function render()
+	renderMoney()
+	renderDebt()
+	for i, p in ui.places do
+		local place = Balance.PLACES[i]
+		local open = view.unlocked and view.unlocked[i]
+		p.label.Text = if open then place.name else place.name .. " · " .. francs(place.unlock)
+		p.button.BackgroundColor3 = if view.place == i then C.bordeaux elseif open then C.wood else C.woodDark
+	end
+	for id, b in ui.upgrades do
+		for _, t in Balance.TOOLS do
+			if t.id == id then
+				local has = view.tools and view.tools[id]
+				b.Text = if has then t.name .. " ✓" else t.name .. " · " .. francs(t.price)
+				b.BackgroundColor3 = if has then C.bordeaux else C.woodDark
+			end
+		end
+	end
+	renderGallery()
+	Easel.setHand(view.hand or {})
 
 	local e = view.easel
-	ui.etal.Visible = e == nil
-	ui.easel.Visible = e ~= nil
+	for _, inst in ui.etalScreen do
+		inst.Visible = e == nil
+	end
+	Easel.setVisible(e ~= nil)
 	if e == nil then
+		local place = Balance.PLACES[view.place or 1]
+		ui.placeTitle.Text = place.name
+		ui.placeSub.Text = place.sub
 		renderEtal()
-		setButtons("Nouvel étal", function()
+		setActions("Nouvel étal", function()
 			send({ type = "refresh_etal" })
 		end, nil, nil)
 	else
-		renderEasel()
+		Easel.show(e)
 		if e.revealed then
-			setButtons(
+			setActions(
 				"Vendre " .. francs(e.dealer),
 				function()
 					send({ type = "sell" })
@@ -562,109 +610,12 @@ local function render()
 				end
 			)
 		else
-			setButtons(nil, nil, nil, nil)
+			setActions(nil, nil, nil, nil)
 		end
 	end
-end
-
--- --- Frotter ------------------------------------------------------------------------------
-
-local scrubbing = false
-local pending: { [number]: boolean } = {}
-local pendingCount = 0
-
--- `pos` vient d'un InputObject, qui ne compte pas la barre du haut de Roblox ; l'écran, lui,
--- l'ignore (IgnoreGuiInset) : on la rajoute.
-local function cellsUnder(pos: Vector2): { number }
-	local canvas: Frame = ui.canvas
-	pos += GuiService:GetGuiInset()
-	local rel = (pos - canvas.AbsolutePosition) / canvas.AbsoluteSize
-	if rel.X < 0 or rel.Y < 0 or rel.X >= 1 or rel.Y >= 1 then
-		return {}
-	end
-	local cx, cy = rel.X * Balance.GRID_W, rel.Y * Balance.GRID_H
-	local r = (view.brush or Balance.BRUSH_RADIUS[1]) :: number
-	local out = {}
-	for y = math.max(0, math.floor(cy - r)), math.min(Balance.GRID_H - 1, math.floor(cy + r)) do
-		for x = math.max(0, math.floor(cx - r)), math.min(Balance.GRID_W - 1, math.floor(cx + r)) do
-			local dx, dy = x + 0.5 - cx, y + 0.5 - cy
-			if dx * dx + dy * dy <= r * r then
-				table.insert(out, y * Balance.GRID_W + x + 1)
-			end
-		end
-	end
-	return out
-end
-
-local function addStroke(pos: Vector2)
-	for _, c in cellsUnder(pos) do
-		if not pending[c] then
-			pending[c] = true
-			pendingCount += 1
-		end
-	end
-end
-
--- Envoie les cases frottées par paquets, dix fois par seconde au plus.
-local function flushLoop()
-	while true do
-		task.wait(0.1)
-		if pendingCount > 0 then
-			local batch = {}
-			for c in pending do
-				table.insert(batch, c)
-				if #batch >= 60 then
-					break
-				end
-			end
-			for _, c in batch do
-				pending[c] = nil
-			end
-			pendingCount -= #batch
-			send({ type = "scrub", cells = batch })
-		end
-	end
-end
-
-local function bindScrub()
-	local canvas: Frame = ui.canvas
-	canvas.InputBegan:Connect(function(input: InputObject)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			scrubbing = true
-			addStroke(Vector2.new(input.Position.X, input.Position.Y))
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input: InputObject)
-		if not scrubbing or not ui.easel.Visible then
-			return
-		end
-		if
-			input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			addStroke(Vector2.new(input.Position.X, input.Position.Y))
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			scrubbing = false
-		end
-	end)
 end
 
 -- --- Événements du serveur ----------------------------------------------------------------
-
-local function pulse(inst: GuiObject)
-	local base = inst.Size
-	inst.Size = UDim2.new(base.X.Scale * 1.04, base.X.Offset, base.Y.Scale * 1.04, base.Y.Offset)
-	TweenService:Create(inst, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = base }):Play()
-end
 
 local function onEvent(e: { [string]: any })
 	local t = e.type
@@ -672,51 +623,56 @@ local function onEvent(e: { [string]: any })
 		local msg = REASONS[e.reason]
 		if msg then
 			toast(msg, C.red)
+			Sfx.play("wrong_tool")
 		end
 	elseif t == "scrubbed" then
-		local easel = view.easel
-		if easel then
-			local changed = e.changed
-			for k = 1, #changed, 2 do
-				local c, layer = changed[k], changed[k + 1]
-				easel.layer[c] = layer
-				if layer >= easel.lot.layers then
-					easel.clean += 1
-				end
-				paintCell(c, layer, easel.lot.layers)
-			end
-			ui.progress.Text = string.format("Propre à %d %%", math.floor(e.share * 100))
-		end
-	elseif t == "revealed" then
-		toast(revealTitle(e) .. " — " .. francs(e.value), if e.tier == 2 then C.gold else C.bordeaux)
-		pulse(ui.canvas)
+		Easel.onScrubbed(e)
+	elseif t == "wrong_tool" then
+		Easel.onWrongTool(e)
 	elseif t == "damaged" then
-		toast("Attention : le solvant abîme la peinture (−" .. e.dmg .. " %)", C.red)
+		Easel.onDamaged(e)
+		toast("Attention, tu abîmes la peinture ! (−" .. e.dmg .. " %)", C.red)
+	elseif t == "revealed" then
+		Easel.showCartel(e, true)
+		-- Les boutons apparaissent sans attendre le prochain état complet.
+		setActions(
+			"Vendre " .. francs(e.dealer),
+			function()
+				send({ type = "sell" })
+			end,
+			"Accrocher au mur",
+			function()
+				send({ type = "hang" })
+			end
+		)
 	elseif t == "sold" then
-		toast("Vendu " .. francs(e.price), C.blue)
+		Sfx.play("coins")
+		toast("Vendu au marchand : " .. francs(e.price), C.blue)
 	elseif t == "hung" then
-		toast("Accrochée dans ta galerie", C.bordeaux)
+		Sfx.play("pin")
+		toast("Accrochée dans ta galerie.", C.bordeaux)
 	elseif t == "vautrin_arrives" then
 		toast("Vautrin a appris que tu vends. Il veut " .. francs(e.amount) .. ".", C.bordeaux)
 	elseif t == "vautrin_near" then
-		toast("Vautrin arrive dans " .. math.floor(e.left) .. " s…", C.bordeaux)
+		toast("Vautrin monte l'escalier…", C.bordeaux)
 	elseif t == "vautrin_paid" then
 		toast("Vautrin empoche " .. francs(e.amount) .. ".", C.bordeaux)
 	elseif t == "vautrin_seizes" then
-		toast("Vautrin décroche « " .. revealTitle(e.item) .. " ».", C.red)
+		toast("Vautrin décroche « " .. titleOf(e.item) .. " ».", C.red)
 	elseif t == "vautrin_takes" then
 		toast("Vautrin vide tes poches et reviendra vite.", C.red)
 	elseif t == "free" then
 		toast("Tu as remboursé Vautrin. Tu es libre !", C.gold)
 	elseif t == "offline_income" then
-		toast("Pendant ton absence, ta galerie a rapporté " .. francs(e.gain) .. ".", C.gold)
+		toast("Pendant ton absence, ta galerie a rapporté " .. francs(e.gain) .. ".", C.bordeaux)
 	elseif t == "money" then
 		view.money = e.money
-		ui.money.Text = francs(e.money)
+		renderMoney()
 	elseif t == "tool_bought" then
+		Sfx.play("coins")
 		toast("Nouvel outil !", C.blue)
 	elseif t == "place_unlocked" then
-		toast("Nouveau lieu ouvert : " .. Balance.PLACES[e.i].name, C.gold)
+		toast("Nouveau lieu : " .. Balance.PLACES[e.i].name, C.bordeaux)
 	end
 end
 
@@ -730,15 +686,11 @@ local function onUpdate(events: { { [string]: any } }, state: { [string]: any }?
 	if state then
 		render()
 	elseif view.debt and view.debt.started and not view.debt.free then
-		-- Entre deux états complets, l'horloge avance d'elle-même à l'écran.
+		-- Entre deux états complets, l'horloge de Vautrin avance d'elle-même à l'écran.
 		for _, e in events do
 			if e.type == "money" then
 				view.debt.left = math.max(0, view.debt.left - 1)
-				ui.debtClock.Text = string.format(
-					"Passe dans %d:%02d",
-					math.floor(view.debt.left / 60),
-					math.floor(view.debt.left % 60)
-				)
+				renderDebt()
 			end
 		end
 	end
@@ -746,23 +698,39 @@ end
 
 function AtelierUI.start()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	buildDecor(playerGui)
 	local root = make("ScreenGui", {
 		Name = "Atelier",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 1,
 	})
-	make("Frame", { Parent = root, BackgroundColor3 = C.ink, Size = UDim2.fromScale(1, 1) })
-	buildLeft(root)
-	buildTop(root)
-	buildCenter(root)
-	buildRight(root)
-	buildBottom(root)
-	setButtons(nil, nil, nil, nil)
-	ui.money.Text = "Chargement…"
+	-- Construit hors de l'arbre, puis posé d'un coup (plus rapide).
+	buildVautrin(root)
+	buildLedger(root)
+	buildEtal(root)
+	local stage = make("Frame", {
+		Parent = root,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.02),
+		Size = UDim2.fromScale(0.56, 0.96),
+		BackgroundTransparency = 1,
+	})
+	Easel.build(stage, {
+		scrub = function(cells, tool)
+			send({ type = "scrub", cells = cells, tool = tool })
+		end,
+		buyTool = function(id)
+			send({ type = "buy_tool", id = id })
+		end,
+	})
+	buildPlaces(root)
+	buildGallery(root)
+	buildActions(root)
+	setActions(nil, nil, nil, nil)
 	root.Parent = playerGui
-	bindScrub()
-	task.spawn(flushLoop)
 	Net.update().OnClientEvent:Connect(onUpdate)
 end
 
