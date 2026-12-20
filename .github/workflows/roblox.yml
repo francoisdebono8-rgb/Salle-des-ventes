@@ -1,0 +1,43 @@
+name: Roblox
+
+on:
+  push:
+    paths: ["roblox/**", ".github/workflows/roblox.yml"]
+  pull_request:
+    paths: ["roblox/**", ".github/workflows/roblox.yml"]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: roblox
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Outils (Luau, luau-lsp, Rojo, StyLua)
+        run: |
+          mkdir -p "$HOME/bin" && cd "$HOME/bin"
+          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/latest/download/luau-ubuntu.zip && unzip -q luau.zip
+          curl -sSL -o lsp.zip https://github.com/JohnnyMorganz/luau-lsp/releases/latest/download/luau-lsp-linux-x86_64.zip && unzip -q -o lsp.zip
+          curl -sSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip && unzip -q -o rojo.zip
+          curl -sSL -o stylua.zip https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip && unzip -q -o stylua.zip
+          curl -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          chmod +x luau luau-lsp rojo stylua
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Mise en forme
+        run: stylua --check src tests
+
+      - name: Tests des règles
+        run: luau tests/run.luau
+
+      - name: Types (API Roblox)
+        run: |
+          rojo sourcemap default.project.json -o sourcemap.json
+          out=$(luau-lsp analyze --definitions="$HOME/bin/globalTypes.d.luau" --sourcemap=sourcemap.json --ignore="src/server/Vendor/**" src 2>&1 | grep -v '^\[' || true)
+          echo "$out"
+          test -z "$out"
+
+      - name: Construire la place
+        run: rojo build default.project.json -o restauration.rbxl

@@ -1,0 +1,65 @@
+{
+  "name": "restauration",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+      },
+      "Sol": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            256,
+            4,
+            256
+          ],
+          "Position": [
+            0,
+            -2,
+            0
+          ],
+          "Color": [
+            0.15,
+            0.11,
+            0.1
+          ]
+        }
+      },
+      "Depart": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            6,
+            1,
+            6
+          ],
+          "Position": [
+            0,
+            0.5,
+            0
+          ],
+          "Neutral": true
+        }
+      }
+    }
+  }
+}
